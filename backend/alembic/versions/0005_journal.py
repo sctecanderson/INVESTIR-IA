@@ -11,7 +11,7 @@ Garantias que o banco dá sozinho (sem depender do serviço):
 - evento fora de ordem (sem REGISTRADA; ENCERRADA sem ABERTA) é recusado na inserção;
 - idempotência: (trade_id, request_id) único; request_id único na criação.
 
-TRUNCATE não é bloqueado (como nas demais tabelas append-only do projeto): é operação administrativa.
+TRUNCATE é bloqueado na migração 0006 (trigger de statement, com exceção controlada só para testes).
 
 Revision ID: 0005
 Revises: 0004

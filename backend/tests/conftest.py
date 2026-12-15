@@ -63,6 +63,8 @@ def db_url() -> str:
 def engine(db_url: str) -> Iterator[Engine]:
     eng = create_engine(db_url)
     with eng.begin() as c:
+        # único caminho de limpeza: o banco precisa terminar em `_test` e a exceção vale só nesta transação
+        c.execute(text("SET LOCAL journal.allow_truncate = 'on'"))
         c.execute(text(f"TRUNCATE {TABLES} RESTART IDENTITY CASCADE"))
     yield eng
     eng.dispose()

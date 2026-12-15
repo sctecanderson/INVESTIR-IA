@@ -136,10 +136,11 @@ def test_journal_does_not_change_signals_or_risk_inputs(db: Session, engine: Eng
 
 # ----------------------------------------------------------------------------- migração 0005
 
-def test_alembic_has_a_single_head_at_0005() -> None:
+def test_alembic_has_a_single_head_at_0006() -> None:
     script = ScriptDirectory(str(ROOT / "alembic"))
-    assert script.get_heads() == ["0005"]
+    assert script.get_heads() == ["0006"]
     assert script.get_revision("0005").down_revision == "0004"
+    assert script.get_revision("0006").down_revision == "0005"
 
 
 def _objects(engine: Engine) -> dict[str, set[str]]:
@@ -165,11 +166,13 @@ def test_migration_0005_upgrade_downgrade_roundtrip(db_url: str, engine: Engine)
         command.upgrade(cfg, "head")
     now = _objects(engine)
     assert now["tables"] == {"journal_trades", "journal_events"}
-    assert {"journal_event_guard", "journal_trade_needs_history", "forbid_mutation"} <= now["functions"]
+    assert {"journal_event_guard", "journal_trade_needs_history", "journal_forbid_truncate",
+            "forbid_mutation"} <= now["functions"]
     assert {"trg_journal_trades_immutable", "trg_journal_events_immutable", "trg_journal_event_guard",
-            "trg_journal_trade_needs_history"} <= now["triggers"]
+            "trg_journal_trade_needs_history", "trg_journal_trades_no_truncate",
+            "trg_journal_events_no_truncate"} <= now["triggers"]
     with engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
 
 
 def test_schema_has_the_partial_unique_indexes_and_composite_fk(engine: Engine) -> None:

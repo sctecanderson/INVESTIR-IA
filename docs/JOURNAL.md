@@ -45,7 +45,7 @@ Migração `0005_journal` e serviço `app/services/journal.py`. **Ainda não há
 O **estado nunca é coluna**: é `project(cabeçalho, eventos)` a cada leitura (replay determinístico do domínio).
 
 ### O que o próprio banco garante (vale para qualquer cliente, mesmo com bug no serviço)
-- **Append-only real**: trigger `forbid_mutation()` (a mesma das demais tabelas) recusa `UPDATE` e `DELETE` em cabeçalhos e eventos. `SELECT … FOR UPDATE` continua permitido (é só lock). `TRUNCATE` **não** é bloqueado, como nas outras tabelas append-only do projeto: é operação administrativa, fora do alcance da aplicação.
+- **Append-only real**: trigger `forbid_mutation()` (a mesma das demais tabelas) recusa `UPDATE` e `DELETE` em cabeçalhos e eventos. `SELECT … FOR UPDATE` continua permitido (é só lock). `TRUNCATE` também é bloqueado (migração `0006`, ver abaixo).
 - **Marcos únicos por operação** (índices únicos parciais): um `REGISTRADA`, um `ABERTA` e **um único evento terminal** (`ENCERRADA` ou `CANCELADA`).
 - **Correção só na mesma operação**: FK composta `(trade_id, corrects_event_id) → (trade_id, id)`; `CORRIGIDA` sempre aponta um evento e nenhum outro tipo aponta.
 - **Cabeçalho × histórico**: constraint trigger adiado recusa, no COMMIT, cabeçalho sem `REGISTRADA`; trigger de inserção recusa evento sem `REGISTRADA` anterior e `ENCERRADA` sem `ABERTA`.
@@ -73,3 +73,18 @@ O serviço só **escreve** em `journal_*` (verificado capturando o SQL). A leitu
 
 ### Configuração (variáveis de ambiente; padrão 0, nenhum valor de mercado embutido)
 `JOURNAL_FEE_PER_CONTRACT_PER_SIDE`, `JOURNAL_SPREAD_POINTS`, `JOURNAL_SLIPPAGE_TICKS`, `JOURNAL_TIMEZONE` (`America/Sao_Paulo`), `JOURNAL_MIN_SAMPLE` (30). Valores inválidos (texto, negativo, NaN, infinito) impedem a inicialização. Preços aceitam até **4 casas decimais** (o banco é `NUMERIC(14,4)`; nada é arredondado em silêncio).
+
+### TRUNCATE bloqueado (migração `0006`)
+O PostgreSQL não dispara trigger de linha em `TRUNCATE`; por isso `journal_trades` e `journal_events` têm **trigger de statement** `BEFORE TRUNCATE` (`journal_forbid_truncate()`). Vale também em cascata: `TRUNCATE signals CASCADE` alcança `journal_trades` pela chave estrangeira e é recusado.
+
+**Exceção controlada, só para limpeza de testes**, com duas travas que precisam valer juntas:
+1. o banco atual tem nome terminado em `_test` (`journal_is_test_database()`), e
+2. a transação ligou `SET LOCAL journal.allow_truncate = 'on'` (expira no fim da transação; qualquer outro valor é ignorado).
+
+Em `investir_ia` (desenvolvimento) ou qualquer outro banco o bloqueio é incondicional: a variável é ignorada. Só a fixture `engine` de `tests/conftest.py` liga a variável (verificado por teste: nada em `app/` a menciona). `UPDATE`/`DELETE` **não** são liberados pela variável. Quem é dono da tabela ainda pode `DROP TRIGGER`/`ALTER TABLE ... DISABLE TRIGGER`: ação explícita de administrador, fora do alcance da aplicação.
+
+### Precisão decimal
+Todo preço (entrada, stop e alvos planejados; entrada/saída de `ABERTA`, `ENCERRADA` e `CORRIGIDA`) é validado **antes de qualquer INSERT**: positivo, finito, **no máximo 4 casas decimais** e menor que 10^10 (o banco é `NUMERIC(14,4)` e arredondaria em silêncio: `128000.12345` viraria `128000.1235`). Valor fora disso é **recusado**, nunca arredondado. Zeros à direita (`128000.00000`) são o mesmo valor e aceitos. `float` é lido pela representação mais curta; `0.1 + 0.2` (`0.30000000000000004`) é recusado. Nos eventos o preço é gravado como texto Decimal normalizado, nunca `float`.
+
+### Cabeçalho imutável
+O cabeçalho é escrito **uma única vez**, na criação. Abrir, encerrar, cancelar, corrigir, anotar e repetir pedidos idempotentes só **acrescentam eventos**; nenhum campo do cabeçalho é aceito como payload de evento; o modelo não tem coluna de estado; e o serviço não emite `UPDATE`/`DELETE` (o trigger também os recusaria).
