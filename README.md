@@ -17,6 +17,33 @@ cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[
 cp .env.example .env && docker compose up -d   # PostgreSQL de desenvolvimento
 ```
 
+## Testar o Diário de Operações (API + PostgreSQL)
+Requisitos: Python 3.13, Node, PostgreSQL 16 e `psql`. O Diário é registro **manual e simulado** (sem corretora, sem envio de ordens) e só funciona com o backend e o banco; em `npm run dev:mock` ele mostra "indisponível" de propósito.
+
+1. Banco (no `psql`, como administrador; troque `SENHA`):
+```sql
+CREATE ROLE investir LOGIN PASSWORD 'SENHA';
+CREATE DATABASE investir_ia OWNER investir;
+```
+2. Backend:
+```bash
+cd backend
+python3.13 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+export DATABASE_URL="postgresql+psycopg://investir:SENHA@127.0.0.1:5432/investir_ia"
+alembic upgrade head
+SIM_CONTROLS=true uvicorn app.main:app_factory --factory --port 8000
+```
+3. Frontend (outro terminal):
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+Abra `http://localhost:5173/diario`. Teste: registrar, abrir, encerrar, corrigir só um campo, anotar e cancelar; trilha de eventos, histórico (em janela estreita vira cartões), estatísticas e resumo semanal.
+
+Custos usados nos cálculos (corretagem, spread, derrapagem) vêm da configuração do backend; os valores da homologação estão em [`docs/JOURNAL.md`](docs/JOURNAL.md). Testes E2E (Playwright, banco `*_test`) e o relatório de homologação: `docs/JOURNAL.md` e `docs/homologacao/RELATORIO.md`.
+
 ## IA (Claude)
 Opcional. Sem `ANTHROPIC_API_KEY` o produto funciona igual (botão "Explicar com IA" informa que está desabilitada). Detalhes, arquitetura e custos em [`docs/AI.md`](docs/AI.md).
 
