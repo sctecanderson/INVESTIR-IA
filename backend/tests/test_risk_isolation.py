@@ -76,12 +76,14 @@ def test_other_layers_do_not_depend_on_risk(pkg: str) -> None:
         assert [m for m in _imports(f) if m.startswith("app.risk")] == [], f.name
 
 
-def test_risk_service_is_the_only_bridge_and_is_read_only() -> None:
+def test_risk_bridges_are_the_only_importers_and_are_read_only() -> None:
     users = sorted(
         str(f.relative_to(APP)) for f in APP.rglob("*.py") if f.parts[-2] != "risk"
         and any(m.startswith("app.risk") for m in _imports(f))
     )
-    assert users == ["services/risk.py"]
-    src = (APP / "services" / "risk.py").read_text()
-    for word in ("session.add", ".commit(", "INSERT", "UPDATE ", "DELETE ", "place_order", "app.ai", "anthropic"):
-        assert word not in src, word
+    # services/journal_risk.py (8.2) é a segunda ponte, pura e somente-leitura (convertida de operações do Diário)
+    assert users == ["services/journal_risk.py", "services/risk.py"]
+    for name in ("risk.py", "journal_risk.py"):
+        src = (APP / "services" / name).read_text()
+        for word in ("session.add", ".commit(", "INSERT", "UPDATE ", "DELETE ", "place_order", "app.ai", "anthropic"):
+            assert word not in src, (name, word)
