@@ -3,7 +3,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import { ChartsPage } from '@/modules/charts/ChartsPage';
 import { MarketWatchPage } from '@/modules/market/MarketWatchPage';
 import { OverviewPage } from '@/modules/overview/OverviewPage';
-import { BacktestingPage, JournalPage, MacroPage, RiskPage } from '@/modules/placeholders';
+import { BacktestingPage, MacroPage, RiskPage } from '@/modules/placeholders';
+import { JournalPage } from '@/modules/journal/JournalPage';
 import { RadarPage } from '@/modules/radar/RadarPage';
 import { SettingsPage } from '@/modules/settings/SettingsPage';
 

@@ -159,11 +159,11 @@ export interface Digest {
   start: string;
   end: string;
   stats: Stats;
-  previousStats: Stats | null;
-  netDelta: Dec | null;
+  previousStats: Stats;
+  netDelta: Dec;
   daily: DigestDay[];
-  bestTrade: Operation | null;
-  worstTrade: Operation | null;
+  bestTrade: { id: string; net: Dec } | null;
+  worstTrade: { id: string; net: Dec } | null;
   openAtWeekEnd: number;
   annulledInWeek: number;
   cancelledInWeek: number;

@@ -33,14 +33,3 @@ export const BacktestingPage = () => (
     ]}
   />
 );
-export const JournalPage = () => (
-  <ModulePlaceholder
-    title="Diário de Operações"
-    description="Registro e revisão manual."
-    planned={[
-      'Registro manual de operações',
-      'Pós-análise de sinais (postmortem)',
-      'Métricas de aderência ao plano',
-    ]}
-  />
-);

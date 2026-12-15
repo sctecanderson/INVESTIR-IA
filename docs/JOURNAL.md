@@ -136,3 +136,14 @@ Só as rotas do Diário usam este formato; o restante da API mantém o seu (`{"d
 
 ### Concorrência
 Valem as garantias do serviço, agora provadas por HTTP: oito fechamentos simultâneos geram um 201 e sete 409; a mesma chave em paralelo gera um evento e os demais recebem 200 de repetição; fechar × cancelar deixa um único terminal.
+
+## Interface (Etapa 8.3)
+
+Rota `/diario` (`frontend/src/modules/journal/`), consumindo somente a API `/api/v1/journal`:
+
+- **Painel** (indicadores + operações recentes), **Histórico** (filtros de ativo, estado, direção, motivo de saída, estratégia e período; paginação), **Estatísticas** (`groupBy`) e **Resumo semanal**.
+- **Registro manual** (WIN/WDO) e ações conforme `allowedEvents` da API: abrir, encerrar, cancelar (em ABERTA vira *anular*), anotar e corrigir eventos ABERTA/ENCERRADA com motivo. Não existe editar nem excluir.
+- Preços e valores permanecem **texto Decimal** de ponta a ponta (`src/lib/decimal.ts`; sem `number`). Nada é recalculado no cliente: estado, resultado e estatísticas vêm da API.
+- Cada envio usa `Idempotency-Key`; repetir o mesmo conteúdo (ex.: após falha de rede) reaproveita a chave.
+- Em `VITE_DATA_SOURCE=mock` o Diário mostra indisponibilidade — nenhum dado fictício é fabricado.
+- Executar: backend com `DATABASE_URL` + `uvicorn --factory app.main:app_factory`, e `VITE_DATA_SOURCE=api npm run dev`.
