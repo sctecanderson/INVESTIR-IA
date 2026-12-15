@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, Eye, Hourglass, ShieldOff } from 'lucide-react';
+import { AiExplanation } from '@/components/signals/AiExplanation';
 import { Badge, cx } from '@/components/ui/primitives';
 import type { Signal, SignalStatus } from '@/domain/types';
 import { INSTRUMENTS } from '@/data/mock/instruments';
@@ -177,6 +178,8 @@ export function SignalCard({ signal }: { signal: Signal }) {
           </div>
         </dl>
       </details>
+
+      <AiExplanation signalId={signal.id} />
     </article>
   );
 }

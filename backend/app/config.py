@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 def _bool(name: str, default: bool) -> bool:
@@ -20,6 +20,12 @@ class Settings:
     sim_autostart: bool = True  # tique automático do simulador
     sim_tick_seconds: float = 2.0
     sim_controls: bool = False  # endpoints de controle do simulador (somente desenvolvimento)
+    # --- IA (Claude). A chave vem SOMENTE do ambiente e nunca aparece em repr/log/resposta. ---
+    anthropic_api_key: str | None = field(default=None, repr=False)
+    ai_model: str = "claude-opus-5-5"
+    ai_timeout_s: float = 45.0
+    ai_max_tokens: int = 8000
+    ai_max_per_minute: int = 10  # teto de análises novas por minuto (controle de custo)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -37,4 +43,9 @@ class Settings:
             sim_autostart=_bool("SIM_AUTOSTART", True),
             sim_tick_seconds=float(os.environ.get("SIM_TICK_SECONDS", "2")),
             sim_controls=_bool("SIM_CONTROLS", False),
+            anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY") or None,
+            ai_model=os.environ.get("AI_MODEL", "claude-opus-5-5"),
+            ai_timeout_s=float(os.environ.get("AI_TIMEOUT_S", "45")),
+            ai_max_tokens=int(os.environ.get("AI_MAX_TOKENS", "8000")),
+            ai_max_per_minute=int(os.environ.get("AI_MAX_PER_MINUTE", "10")),
         )

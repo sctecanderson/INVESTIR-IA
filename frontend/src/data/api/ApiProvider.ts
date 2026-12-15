@@ -9,6 +9,7 @@ import type {
   NewsItem,
   Quote,
   Signal,
+  SignalAnalysis,
   Symbol,
   Timeframe,
 } from '@/domain/types';
@@ -55,6 +56,23 @@ export class ApiProvider implements DataProvider {
     return (await res.json()) as T;
   }
 
+  private async post<T>(path: string, body: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError('Backend indisponível. Verifique se a API está em execução.');
+    }
+    if (res.status === 429)
+      throw new ApiError('Limite de análises por minuto atingido. Aguarde um instante.', 429);
+    if (!res.ok) throw new ApiError(`Falha na API (${res.status}) em ${path}`, res.status);
+    return (await res.json()) as T;
+  }
+
   getInstruments() {
     return this.get<Instrument[]>('/instruments');
   }
@@ -74,6 +92,14 @@ export class ApiProvider implements DataProvider {
   }
   getSignalHistory() {
     return this.get<Enveloped<Signal[]> & { total: number }>('/signals/history', { limit: 200 });
+  }
+  getSignalAnalysis(signalId: string) {
+    return this.get<SignalAnalysis | null>(`/signals/${encodeURIComponent(signalId)}/analysis`);
+  }
+  requestSignalAnalysis(signalId: string, refresh = false) {
+    return this.post<SignalAnalysis>(`/signals/${encodeURIComponent(signalId)}/analysis`, {
+      refresh,
+    });
   }
   async getDataStatus(): Promise<DataStatus[]> {
     return (await this.get<{ data: DataStatus[] }>('/data/status')).data;

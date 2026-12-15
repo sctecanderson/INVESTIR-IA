@@ -17,6 +17,9 @@ cd backend && python -m venv .venv && . .venv/bin/activate && pip install -e ".[
 cp .env.example .env && docker compose up -d   # PostgreSQL de desenvolvimento
 ```
 
+## IA (Claude)
+Opcional. Sem `ANTHROPIC_API_KEY` o produto funciona igual (botão "Explicar com IA" informa que está desabilitada). Detalhes, arquitetura e custos em [`docs/AI.md`](docs/AI.md).
+
 ## Paridade de indicadores
 `backend/app/quant/indicators.py` é a referência. `python -m scripts.generate_golden` regenera `shared/fixtures/*`;
 `frontend/src/lib/indicators/parity.test.ts` exige que a versão TypeScript produza os mesmos valores (tolerância 1e-9).

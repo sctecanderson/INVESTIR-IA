@@ -12,6 +12,7 @@ import type {
   Signal,
   Symbol,
   Timeframe,
+  SignalAnalysis,
 } from '@/domain/types';
 import { atr } from '@/lib/indicators';
 import { classifyRegime } from '@/lib/indicators/regime';
@@ -20,6 +21,7 @@ import { generateOneMinute, getMockCandles, SESSION_MINUTES } from './candles';
 import { MOCK_CALENDAR, MOCK_CONTEXT_QUOTES, MOCK_INDICATORS, MOCK_NEWS } from './fixtures';
 import { INSTRUMENTS } from './instruments';
 import { buildMockSignals } from './signals';
+import { mockAnalysis } from './analysis';
 
 export const MOCK_SOURCE = 'Gerador simulado Dinho v1';
 
@@ -117,6 +119,15 @@ export class MockProvider implements DataProvider {
   }
   async getNews() {
     return this.env<NewsItem[]>(MOCK_NEWS);
+  }
+  private analyses = new Map<string, SignalAnalysis>();
+  async getSignalAnalysis(signalId: string): Promise<SignalAnalysis | null> {
+    return this.analyses.get(signalId) ?? null;
+  }
+  async requestSignalAnalysis(signalId: string): Promise<SignalAnalysis> {
+    const a = mockAnalysis(signalId);
+    this.analyses.set(signalId, a);
+    return a;
   }
   async getDataStatus(): Promise<DataStatus[]> {
     return (['WIN', 'WDO'] as const).map((symbol) => ({

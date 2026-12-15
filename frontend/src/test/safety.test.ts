@@ -25,6 +25,11 @@ describe('salvaguardas (seção 8)', () => {
     expect(files.filter((f) => bad.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 
+  it('a chave da Anthropic nunca é referenciada no frontend', () => {
+    const bad = /(ANTHROPIC_API_KEY|api\.anthropic\.com|@anthropic-ai)/i;
+    expect(files.filter((f) => bad.test(readFileSync(f, 'utf8')))).toEqual([]);
+  });
+
   it('dados reais não são importados fora de data/', () => {
     const offenders = files.filter(
       (f) =>

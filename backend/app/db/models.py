@@ -143,3 +143,32 @@ class SignalBlock(Base):
     evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # relógio dos dados
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     attempts: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class AiAnalysis(Base):
+    """Registro imutável de cada consulta à IA: modelo, versão do prompt, entrada, resultado e custo."""
+
+    __tablename__ = "ai_analyses"
+    __table_args__ = (
+        Index("ix_ai_signal_requested", "signal_id", "requested_at"),
+        Index("ix_ai_input_hash", "signal_id", "input_hash", "prompt_version", "model"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    signal_id: Mapped[int] = mapped_column(ForeignKey("signals.id"))
+    status: Mapped[str] = mapped_column(String(24))
+    model: Mapped[str] = mapped_column(String(60))  # modelo solicitado
+    served_model: Mapped[str | None] = mapped_column(String(80), nullable=True)  # modelo que respondeu
+    prompt_version: Mapped[str] = mapped_column(String(24))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    data_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    input_hash: Mapped[str] = mapped_column(String(64))
+    input_json: Mapped[dict[str, Any]] = mapped_column(JSONB)  # exatamente o que o modelo recebeu
+    result_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    warnings: Mapped[list[Any]] = mapped_column(JSONB, default=list)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    stop_reason: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

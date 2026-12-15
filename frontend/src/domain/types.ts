@@ -155,3 +155,50 @@ export interface DataStatus {
   ageSeconds: number | null;
   maxAgeSeconds: number;
 }
+
+/* ---------- Camada de IA (etapa 7): explicação somente leitura ---------- */
+export type AnalysisStatus =
+  | 'OK'
+  | 'DESABILITADA'
+  | 'TIMEOUT'
+  | 'INDISPONIVEL'
+  | 'LIMITE_DE_TAXA'
+  | 'ERRO_DE_AUTENTICACAO'
+  | 'RECUSADA'
+  | 'RESPOSTA_INVALIDA'
+  | 'REJEITADA_POLITICA'
+  | 'CIRCUITO_ABERTO'
+  | 'ERRO';
+
+export interface SignalExplanation {
+  sufficiency: 'SUFICIENTE' | 'PARCIAL' | 'INSUFICIENTE';
+  summary: string;
+  context: string;
+  trend: string;
+  whyGenerated: string[];
+  supportingFactors: string[];
+  indicators: string[];
+  risks: string[];
+  invalidation: string[];
+  facts: string[];
+  interpretations: string[];
+  missingInformation: string[];
+}
+
+export interface SignalAnalysis {
+  id: number | null;
+  signalId: string;
+  status: AnalysisStatus;
+  model: string;
+  servedModel: string | null;
+  promptVersion: string;
+  requestedAt: string;
+  dataAsOf: string | null;
+  explanation: SignalExplanation | null;
+  warnings: string[];
+  error: string | null;
+  usage: { inputTokens: number; outputTokens: number; costUsd: number | null };
+  latencyMs: number;
+  cached: boolean;
+  disclaimer: string;
+}

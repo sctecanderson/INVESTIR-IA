@@ -12,12 +12,13 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.ai.client import AIClient
 from app.config import Settings
 from app.data_providers.base import MarketDataProvider
 from app.main import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = "signal_state_changes, signal_blocks, signals, data_snapshots"
+TABLES = "ai_analyses, signal_state_changes, signal_blocks, signals, data_snapshots"
 
 
 def _alembic(url: str) -> Config:
@@ -56,10 +57,11 @@ def db(engine: Engine) -> Iterator[Session]:
 def make_client(db_url: str, engine: Engine) -> Iterator[Callable[..., TestClient]]:
     clients: list[TestClient] = []
 
-    def factory(provider: MarketDataProvider | None = None, **overrides: object) -> TestClient:
+    def factory(provider: MarketDataProvider | None = None, ai_client: AIClient | None = None,
+                **overrides: object) -> TestClient:
         opts: dict[str, object] = {"sim_autostart": False, "sim_controls": True} | overrides
         cfg = Settings(database_url=db_url, **opts)  # type: ignore[arg-type]
-        tc = TestClient(create_app(cfg, provider))
+        tc = TestClient(create_app(cfg, provider, ai_client))
         tc.__enter__()
         clients.append(tc)
         return tc

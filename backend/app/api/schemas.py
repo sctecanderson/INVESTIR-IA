@@ -182,3 +182,48 @@ class AdvanceRequest(Camel):
 
 class StallRequest(Camel):
     seconds: int
+
+
+class AnalysisUsage(Camel):
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float | None
+
+
+class AnalysisRequest(Camel):
+    refresh: bool = False
+
+
+class AnalysisOut(Camel):
+    """Explicação gerada por IA. Não é sinal, não é probabilidade, não é recomendação."""
+
+    id: int | None
+    signal_id: str
+    status: str
+    model: str
+    served_model: str | None
+    prompt_version: str
+    requested_at: datetime
+    data_as_of: datetime | None
+    explanation: dict[str, object] | None
+    warnings: list[str]
+    error: str | None
+    usage: AnalysisUsage
+    latency_ms: int
+    cached: bool
+    disclaimer: str = (
+        "Explicação gerada por IA a partir dos dados do motor quantitativo. Não altera o sinal, não é "
+        "probabilidade de lucro e não é recomendação."
+    )
+
+
+class AiStatus(Camel):
+    enabled: bool
+    model: str
+    prompt_version: str
+    breaker_open: bool
+    max_per_minute: int
+    analyses: int
+    cost_usd: float
+    input_tokens: int
+    output_tokens: int

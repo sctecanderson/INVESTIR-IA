@@ -16,16 +16,19 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
+from pydantic.alias_generators import to_camel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.ai.prompt import PROMPT_VERSION
 from app.api import schemas as s
 from app.data_providers.simulated import PARAMS, SESSION_MINUTES, SimulatedProvider
-from app.db.models import Signal, SignalBlock
+from app.db.models import AiAnalysis, Signal, SignalBlock
 from app.domain.provenance import DataProvenance
 from app.quant import indicators as ind
 from app.quant.aggregate import aggregate
 from app.quant.regime import classify_regime
+from app.services.analysis import AnalysisService, RateLimited
 from app.services.runner import Runner
 
 VERSION = "0.2.0"
@@ -149,6 +152,63 @@ def signal_detail(public_id: str, db: Session = Depends(get_db)) -> s.SignalOut:
     if row is None:
         raise HTTPException(404, "Sinal não encontrado")
     return s.SignalOut.from_row(row)
+
+
+def get_ai(request: Request) -> AnalysisService:
+    return cast(AnalysisService, request.app.state.ai)
+
+
+def _camel_keys(d: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if d is None else {to_camel(k): v for k, v in d.items()}
+
+
+def _analysis_out(a: AiAnalysis, public_id: str, cached: bool) -> s.AnalysisOut:
+    return s.AnalysisOut(
+        id=a.id, signal_id=public_id, status=a.status, model=a.model, served_model=a.served_model,
+        prompt_version=a.prompt_version, requested_at=a.requested_at, data_as_of=a.data_as_of,
+        explanation=_camel_keys(a.result_json), warnings=list(a.warnings or []), error=a.error_message,
+        usage=s.AnalysisUsage(input_tokens=a.input_tokens, output_tokens=a.output_tokens,
+                              cost_usd=float(a.cost_usd) if a.cost_usd is not None else None),
+        latency_ms=a.latency_ms, cached=cached,
+    )
+
+
+def _signal_or_404(db: Session, public_id: str) -> Signal:
+    row = db.scalar(select(Signal).where(Signal.public_id == public_id))
+    if row is None:
+        raise HTTPException(404, "Sinal não encontrado")
+    return row
+
+
+@router.get("/ai/status", response_model=s.AiStatus)
+def ai_status(db: Session = Depends(get_db), ai: AnalysisService = Depends(get_ai),
+              runner: Runner = Depends(get_runner)) -> s.AiStatus:
+    t = ai.totals(db)
+    return s.AiStatus(enabled=ai.ai.enabled, model=ai.ai.model, prompt_version=PROMPT_VERSION,
+                      breaker_open=ai.ai.breaker_open, max_per_minute=ai.limiter.per_minute,
+                      analyses=t["analyses"], cost_usd=t["cost_usd"], input_tokens=t["input_tokens"],
+                      output_tokens=t["output_tokens"])
+
+
+@router.get("/signals/{public_id}/analysis", response_model=s.AnalysisOut | None)
+def analysis_latest(public_id: str, db: Session = Depends(get_db),
+                    ai: AnalysisService = Depends(get_ai)) -> s.AnalysisOut | None:
+    """Última análise já gravada (não chama a API paga)."""
+    row = _signal_or_404(db, public_id)
+    a = ai.latest(db, row.id)
+    return _analysis_out(a, public_id, True) if a else None
+
+
+@router.post("/signals/{public_id}/analysis", response_model=s.AnalysisOut)
+async def analysis_create(public_id: str, body: s.AnalysisRequest | None = None,
+                          db: Session = Depends(get_db), ai: AnalysisService = Depends(get_ai)) -> s.AnalysisOut:
+    """Pede explicação à IA. Somente leitura sobre o sinal; falha da IA nunca afeta o motor."""
+    row = _signal_or_404(db, public_id)
+    try:
+        out = await asyncio.to_thread(ai.run, db, row, bool(body and body.refresh))
+    except RateLimited:
+        raise HTTPException(429, "Limite de análises por minuto atingido; aguarde.") from None
+    return _analysis_out(out.row, public_id, out.cached)
 
 
 @router.get("/signals-blocked", response_model=list[s.BlockOut])

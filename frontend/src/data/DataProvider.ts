@@ -9,6 +9,7 @@ import type {
   NewsItem,
   Quote,
   Signal,
+  SignalAnalysis,
   Symbol,
   Timeframe,
 } from '@/domain/types';
@@ -30,4 +31,8 @@ export interface DataProvider {
   getCalendar(): Promise<Enveloped<CalendarEvent[]>>;
   /** Frescor/validade dos dados e se o motor pode gerar sinais. */
   getDataStatus(): Promise<DataStatus[]>;
+  /** Última explicação de IA já gravada para o sinal (não consome a API paga). */
+  getSignalAnalysis(signalId: string): Promise<SignalAnalysis | null>;
+  /** Pede explicação à IA (somente leitura sobre o sinal; nunca altera o motor). */
+  requestSignalAnalysis(signalId: string, refresh?: boolean): Promise<SignalAnalysis>;
 }

@@ -87,4 +87,28 @@ describe('ApiProvider', () => {
     expect((await api.getMarketIndicators()).data.length).toBeGreaterThan(0);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it('análise de IA: GET lê a gravada e POST pede nova (com refresh) sem expor chave', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const fetchImpl = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return json(init?.method === 'POST' ? { status: 'OK', signalId: 'SIM-WIN-00001' } : null);
+    });
+    const api = new ApiProvider(
+      'http://api.test',
+      new MockProvider(),
+      fetchImpl as unknown as typeof fetch,
+    );
+    expect(await api.getSignalAnalysis('SIM-WIN-00001')).toBeNull();
+    await api.requestSignalAnalysis('SIM-WIN-00001', true);
+    expect(calls[0]!.url).toBe('http://api.test/api/v1/signals/SIM-WIN-00001/analysis');
+    expect(calls[1]!.init?.method).toBe('POST');
+    expect(JSON.parse(String(calls[1]!.init?.body))).toEqual({ refresh: true });
+    expect(JSON.stringify(calls)).not.toMatch(/api[-_]?key|authorization|sk-ant/i);
+  });
+
+  it('análise de IA: 429 vira mensagem clara', async () => {
+    const { api } = make(() => json({}, 429));
+    await expect(api.requestSignalAnalysis('X')).rejects.toThrow(/Limite de análises/);
+  });
 });

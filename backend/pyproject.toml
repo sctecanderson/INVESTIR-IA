@@ -9,6 +9,7 @@ dependencies = [
   "sqlalchemy>=2.0",           # ORM
   "alembic>=1.13",             # migrações
   "psycopg[binary]>=3.2",      # driver PostgreSQL
+  "anthropic>=1.0",            # SDK oficial (camada de IA, somente leitura)
 ]
 
 [project.optional-dependencies]
