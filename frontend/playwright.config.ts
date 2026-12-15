@@ -35,6 +35,9 @@ export default defineConfig({
       env: {
         ...(process.env as Record<string, string>),
         DATABASE_URL: TEST_DB,
+        // A API valida o Origin do WebSocket contra CORS_ORIGINS. A porta do E2E (5183) não é a padrão (5173):
+        // autoriza EXATAMENTE essa origem — sem curinga e sem relaxar a validação do backend.
+        CORS_ORIGINS: `http://127.0.0.1:${WEB_PORT}`,
         // custos explícitos para o resultado líquido ser verificável à mão (ver diario.spec.ts)
         JOURNAL_FEE_PER_CONTRACT_PER_SIDE: '0.50',
         JOURNAL_SPREAD_POINTS: '0',
