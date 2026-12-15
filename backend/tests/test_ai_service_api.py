@@ -45,7 +45,7 @@ def test_server_adds_missing_information_not_left_to_model(make_client) -> None:
     c, sid, _ = _setup(make_client, response(good_explanation(missing_information=[])))
     miss = c.post(f"{V}/signals/{sid}/analysis").json()["explanation"]["missingInformation"]
     joined = " ".join(miss)
-    assert "notícias" in joined and "calendário" in joined and "dados reais" in joined
+    assert "Notícias" in joined and "Calendário" in joined and "Dados reais" in joined
 
 
 def test_cache_hit_avoids_second_paid_call_and_refresh_forces_one(make_client) -> None:  # type: ignore[no-untyped-def]

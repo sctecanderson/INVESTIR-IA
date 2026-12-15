@@ -28,7 +28,7 @@ from app.domain.provenance import DataProvenance
 from app.quant import indicators as ind
 from app.quant.aggregate import aggregate
 from app.quant.regime import classify_regime
-from app.services.analysis import AnalysisService, RateLimited
+from app.services.analysis import MODEL_MISSING_KEY, AnalysisService, RateLimited
 from app.services.runner import Runner
 
 VERSION = "0.2.0"
@@ -159,7 +159,8 @@ def get_ai(request: Request) -> AnalysisService:
 
 
 def _camel_keys(d: dict[str, Any] | None) -> dict[str, Any] | None:
-    return None if d is None else {to_camel(k): v for k, v in d.items()}
+    # a lista de ausências devolvida pelo modelo fica só na auditoria: o que a API expõe é a lista do servidor
+    return None if d is None else {to_camel(k): v for k, v in d.items() if k != MODEL_MISSING_KEY}
 
 
 def _analysis_out(a: AiAnalysis, public_id: str, cached: bool) -> s.AnalysisOut:

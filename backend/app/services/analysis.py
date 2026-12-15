@@ -33,13 +33,15 @@ from app.quant import indicators as ind
 from app.quant.regime import classify_regime
 from app.services.runner import Runner
 
+# Tipos de informação que o produto não fornece à IA. Quando a fonte é simulada, a ausência de dado real é declarada.
 UNAVAILABLE_INFO = (
     "notícias e comunicados",
     "calendário econômico e eventos macro",
     "livro de ofertas e fluxo de ordens",
     "correlação com outros ativos",
-    "dados reais de mercado (a fonte é simulada)",
 )
+SIMULATED_NOTE = "dados reais de mercado (a fonte é simulada)"
+MODEL_MISSING_KEY = "model_missing_information"  # lista original do modelo: só auditoria, nunca exibida
 OPENING_BARS = 6  # 30 min em candles de 5m
 
 
@@ -113,7 +115,15 @@ def build_input(row: Signal, market: MarketFacts, data: DataFacts) -> AnalysisIn
         invalidation=tuple(row.invalidation),
         history=tuple(StateChange(at=c.changed_at.isoformat(), status=c.to_status, note=c.note) for c in row.changes),
     )
-    return AnalysisInput(signal=sig, market=market, data=data, unavailable=UNAVAILABLE_INFO)
+    unavailable = (*UNAVAILABLE_INFO, SIMULATED_NOTE) if data.mode == "SIMULATED" else UNAVAILABLE_INFO
+    return AnalysisInput(signal=sig, market=market, data=data, unavailable=unavailable)
+
+
+def official_missing(inp: AnalysisInput) -> list[str]:
+    """Lista OFICIAL de informações ausentes: montada pelo servidor, sem depender do modelo."""
+    items = [x[:1].upper() + x[1:] for x in inp.unavailable]
+    items += [f"Dado indisponível: {lbl}" for lbl in inp.missing_market_fields()]
+    return list(dict.fromkeys(items))
 
 
 def input_hash(inp: AnalysisInput) -> str:
@@ -204,12 +214,12 @@ class AnalysisService:
 
     @staticmethod
     def _merge_missing(inp: AnalysisInput, res: AnalysisResult) -> dict[str, Any] | None:
+        """O servidor é a fonte oficial: a lista do modelo é substituída (nunca somada) e guardada só para auditoria."""
         if res.explanation is None:
             return None
         out = res.explanation.model_dump()
-        server = [f"{x} (não fornecido à IA)" for x in inp.unavailable]
-        server += [f"{x} (indicador indisponível)" for x in inp.missing_market_fields()]
-        out["missing_information"] = server + [m for m in out["missing_information"] if m not in server]
+        out[MODEL_MISSING_KEY] = out["missing_information"]
+        out["missing_information"] = official_missing(inp)
         return out
 
     def _build(self, row: Signal, inp: AnalysisInput, digest: str, res: AnalysisResult) -> AiAnalysis:

@@ -31,6 +31,8 @@ describe('AiExplanation', () => {
     expect(await screen.findByText('Fatos disponíveis')).toBeInTheDocument();
     expect(screen.getByText('Interpretações (não são fatos)')).toBeInTheDocument();
     expect(screen.getByText('Informações ausentes')).toBeInTheDocument();
+    expect(screen.getByText('Lista definida pelo servidor, não pela IA.')).toBeInTheDocument();
+    expect(screen.queryByText(/não fornecido à IA/)).toBeNull();
     expect(screen.getByText(/não é probabilidade de lucro/)).toBeInTheDocument();
     expect(calls).toBe(1);
   });

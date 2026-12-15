@@ -121,3 +121,17 @@ A IA **não recomenda nem desaconselha operações**; explica fatos, riscos, lim
   "A análise não recomenda comprar".
 - A isenção nunca acoberta uma orientação: "Não é recomendação de compra, **mas recomendo comprar**" é rejeitada.
 - Efeito colateral aceito: a frase "a análise não recomenda comprar nem vender" também é barrada; use a forma de isenção acima.
+
+## Normalização numérica e informações ausentes (7.4)
+**Números.** A checagem `NUMERO_FORA_DOS_DADOS` compara cada número de `facts`/`indicators` com os valores da entrada.
+Causa do falso positivo na chamada real: `1.863` e `0.617` eram lidos só como milhar (1863 e 617), ignorando o ponto decimal;
+a tolerância também era frouxa (±0,5 para 3 casas). Agora:
+- Formatos reconhecidos: pt-BR (`128.120,5`), internacional (`128,120.5`) e simples (`85.14`, `0,617`, `128300`), sem quebrar o token.
+- Só o token ambíguo (um separador + exatamente 3 dígitos, ex. `1.863`) tem duas leituras (decimal ou milhar); **cada leitura só vale
+  se bater com um valor da entrada**. Milhar nunca começa com zero (`0.617` nunca vira 617).
+- Tolerância = meia unidade da última casa escrita: `85.1` aceita 85,14; `85.2`, `1.864`, `1863` ou `131.000` (ausentes) continuam sinalizados.
+
+**Informações ausentes.** A lista do **servidor** é a oficial (`official_missing`): tipos não fornecidos (notícias, calendário, fluxo,
+correlação, e "dados reais de mercado (a fonte é simulada)" só quando a fonte é simulada) + `Dado indisponível: <indicador>` para
+cada indicador sem valor. A lista escrita pelo modelo **substitui-se, nunca soma-se**: não chega ao usuário (nem pela API) e fica
+em `result_json.model_missing_information` só para auditoria. Fatos e interpretações do modelo permanecem separados e intactos.

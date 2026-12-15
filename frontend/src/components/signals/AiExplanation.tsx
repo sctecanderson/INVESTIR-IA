@@ -11,11 +11,12 @@ const SUFFICIENCY: Record<SignalExplanation['sufficiency'], string> = {
   INSUFICIENTE: 'Contexto insuficiente',
 };
 
-function Section({ title, items }: { title: string; items: string[] }) {
+function Section({ title, items, note }: { title: string; items: string[]; note?: string }) {
   if (items.length === 0) return null;
   return (
     <div>
       <h5 className="mb-1 text-xs font-semibold text-subtle">{title}</h5>
+      {note && <p className="mb-1 text-[11px] text-subtle">{note}</p>}
       <ul className="list-disc space-y-1 pl-4 text-xs">
         {items.map((t) => (
           <li key={t}>{t}</li>
@@ -48,7 +49,11 @@ function Body({ a }: { a: SignalAnalysis }) {
         <Section title="Indicadores" items={e.indicators} />
         <Section title="Riscos a observar" items={e.risks} />
         <Section title="O que pode invalidar" items={e.invalidation} />
-        <Section title="Informações ausentes" items={e.missingInformation} />
+        <Section
+          title="Informações ausentes"
+          items={e.missingInformation}
+          note="Lista definida pelo servidor, não pela IA."
+        />
       </div>
     </div>
   );

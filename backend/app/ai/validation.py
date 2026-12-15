@@ -95,7 +95,60 @@ def scan_policy(texts: list[str]) -> list[dict[str, str]]:
                         continue
                     hits.append({"code": code, "match": m.group(0)[:80]})
     return hits
-_NUM = re.compile(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?")
+# Tokens numéricos: pt-BR ("128.120,5"), internacional ("128,120.5") e simples ("85.14", "0,617", "128300").
+_NUM = re.compile(
+    r"\d{1,3}(?:\.\d{3})+(?:,\d+)?"  # 128.120,5 | 1.863 | 1.234.567
+    r"|\d{1,3}(?:,\d{3})+(?:\.\d+)?"  # 128,120.5 | 1,863
+    r"|\d+(?:[.,]\d+)?"
+)
+Interp = tuple[float, int]  # (valor, casas decimais da leitura)
+_AMBIGUOUS = re.compile(r"(\d{1,3})([.,])(\d{3})")  # "1.863": decimal (1,863) OU milhar (1863)?
+
+
+def interpretations(tok: str) -> list[Interp]:
+    """Leituras POSSÍVEIS de um token. Só o que é inequívoco vira uma leitura; o ambíguo (um separador
+    seguido de exatamente 3 dígitos) gera duas, e quem decide é a comparação com os dados da entrada.
+    Milhar nunca começa com zero: "0.617" só pode ser decimal."""
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d+", tok):  # pt-BR completo
+        whole, frac = tok.replace(".", "").split(",")
+        return [(float(f"{whole}.{frac}"), len(frac))]
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+\.\d+", tok):  # internacional completo
+        whole, frac = tok.replace(",", "").split(".")
+        return [(float(f"{whole}.{frac}"), len(frac))]
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3}){2,}|\d{1,3}(?:,\d{3}){2,}", tok):  # só milhares: 1.234.567
+        return [(float(re.sub(r"[.,]", "", tok)), 0)]
+    m = _AMBIGUOUS.fullmatch(tok)
+    if m:
+        g1, _, g3 = m.groups()
+        out: list[Interp] = [(float(f"{g1}.{g3}"), 3)]  # leitura decimal
+        if not g1.startswith("0"):
+            out.append((float(g1 + g3), 0))  # leitura de milhar
+        return out
+    if re.fullmatch(r"\d+[.,]\d+", tok):  # decimal simples: 85.14 | 85,14 | 12345.678
+        whole, frac = re.split(r"[.,]", tok)
+        return [(float(f"{whole}.{frac}"), len(frac))]
+    return [(float(tok), 0)]
+
+
+def _numbers_in(obj: Any) -> list[float]:
+    """Todos os valores numéricos da entrada (números e números dentro de textos)."""
+    if isinstance(obj, bool):
+        return []
+    if isinstance(obj, (int, float)):
+        return [float(obj)]
+    if isinstance(obj, dict):
+        return [n for v in obj.values() for n in _numbers_in(v)]
+    if isinstance(obj, (list, tuple)):
+        return [n for v in obj for n in _numbers_in(v)]
+    if isinstance(obj, str):
+        return [v for t in _NUM.findall(obj) for v, _ in interpretations(t)]
+    return []
+
+
+def number_matches(tok: str, allowed: list[float]) -> bool:
+    """O token é compatível com algum valor da entrada, pelo arredondamento que o próprio token declara?
+    Tolerância = meia unidade da última casa escrita (85.1 aceita 85.14; 85.2 não)."""
+    return any(abs(a - v) <= 0.5 * 10**-dec + 1e-9 for v, dec in interpretations(tok) for a in allowed)
 
 
 @dataclass
@@ -114,31 +167,6 @@ def _texts(e: SignalExplanation) -> list[str]:
     return out
 
 
-def _parse_number(tok: str) -> float | None:
-    try:
-        if "," in tok:
-            return float(tok.replace(".", "").replace(",", "."))
-        if re.fullmatch(r"\d{1,3}(\.\d{3})+", tok):
-            return float(tok.replace(".", ""))
-        return float(tok)
-    except ValueError:
-        return None
-
-
-def _numbers_in(obj: Any) -> list[float]:
-    if isinstance(obj, bool):
-        return []
-    if isinstance(obj, (int, float)):
-        return [float(obj)]
-    if isinstance(obj, dict):
-        return [n for v in obj.values() for n in _numbers_in(v)]
-    if isinstance(obj, (list, tuple)):
-        return [n for v in obj for n in _numbers_in(v)]
-    if isinstance(obj, str):
-        return [n for t in _NUM.findall(obj) if (n := _parse_number(t)) is not None]
-    return []
-
-
 def check_explanation(e: SignalExplanation, inp: AnalysisInput) -> Verdict:
     v = Verdict(ok=True)
     v.details = scan_policy(_texts(e))
@@ -146,12 +174,9 @@ def check_explanation(e: SignalExplanation, inp: AnalysisInput) -> Verdict:
     allowed = _numbers_in(inp.model_dump(mode="json"))
     for t in [*e.facts, *e.indicators]:
         for tok in _NUM.findall(t):
-            x = _parse_number(tok)
-            if x is None or (x < 100 and "," not in tok and "." not in tok):
+            if re.fullmatch(r"\d{1,2}", tok):  # inteiros pequenos (períodos, contagens) não são checados
                 continue
-            decimals = len(re.split(r"[.,]", tok)[-1]) if re.search(r"[.,]\d{1,2}$", tok) else 0
-            tol = 0.5 * 10**-decimals + 1e-9
-            if not any(abs(a - x) <= tol for a in allowed):
+            if not number_matches(tok, allowed):
                 v.warnings.append(f"NUMERO_FORA_DOS_DADOS:{tok}")
     v.ok = not v.violations
     return v
