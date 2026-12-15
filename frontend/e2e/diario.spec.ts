@@ -368,3 +368,86 @@ test('F4: trilha marca o evento corrigido, o corretor e o motivo; originais segu
   await expect(trail.getByText('Corrigido', { exact: true })).toHaveCount(1);
   await shot(page, 'F4-trilha-depois');
 });
+
+/* ---------- F2: histórico em 390 px (cartões) ---------- */
+test('F2: histórico em 390 px usa cartões, sem rolagem horizontal e sem esconder o resultado', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5183',
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: SHOTS ? 2 : 1,
+  });
+  const page = await ctx.newPage();
+  const J = '/api/v1/journal/operations';
+  // massa criada pela API REAL (mesmos endpoints da interface): WDO venda com prejuízo e WIN aberta
+  const mk = async (body: object) =>
+    (await (await page.request.post(J, { data: body })).json()).operation;
+  const wdo = await mk({ symbol: 'WDO', direction: 'VENDA', contracts: 3, plannedStop: '5010' });
+  const wdoId = wdo.header.publicId as string;
+  await page.request.post(`${J}/${wdoId}/open`, { data: { entryPrice: '5000.5' } });
+  await page.request.post(`${J}/${wdoId}/close`, {
+    data: { exitPrice: '5010', exitReason: 'STOP' },
+  });
+  const win = await mk({ symbol: 'WIN', direction: 'COMPRA', contracts: 2 });
+  await page.request.post(`${J}/${win.header.publicId}/open`, { data: { entryPrice: '128000' } });
+
+  await page.goto('/diario');
+  await page.getByRole('radio', { name: 'Histórico' }).click();
+  const list = page.getByRole('list', { name: 'Histórico de operações do diário' });
+  await expect(list).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+
+  const card = list.locator(`li[data-op-card="${wdoId}"]`);
+  await expect(card).toContainText('WDO');
+  await expect(card).toContainText('VENDA');
+  await expect(card).toContainText('ENCERRADA');
+  await expect(card).toContainText('R$ -288,00'); // −9,5 pts × R$10 × 3 = −285,00; corretagem 2 × 0,50 × 3 = 3,00 → líquido −288,00
+  await expect(card).toContainText('Ações: Anotar · Corrigir');
+  await expect(list.locator(`li[data-op-card="${win.header.publicId}"]`)).toContainText(
+    'Ações: Encerrar · Anular · Anotar · Corrigir',
+  );
+
+  // sem rolagem horizontal: nem na página nem em contêineres internos
+  const overflow = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth - window.innerWidth,
+    inner: [...document.querySelectorAll('main *')].filter(
+      (e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible',
+    ).length,
+  }));
+  expect(overflow).toEqual({ page: 0, inner: 0 });
+  // o resultado está dentro da área visível
+  const box = (await card.getByText('R$ -288,00').boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.height).toBeLessThan(30); // "R$ -288,00" numa única linha
+
+  // filtros e paginação preservados
+  const filters = page.getByRole('form', { name: 'Filtros do histórico' });
+  for (const l of [
+    'Ativo',
+    'Estado',
+    'Direção',
+    'Motivo de saída',
+    'Estratégia',
+    'De (data)',
+    'Ordem',
+  ])
+    await expect(filters.getByLabel(l)).toBeVisible();
+  await filters.getByLabel('Ativo').selectOption('WIN');
+  await expect(list.locator('li')).toHaveCount(1);
+  await expect(page.getByText(/1–1 de 1/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Anterior' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Próxima' })).toBeDisabled();
+  await filters.getByLabel('Ativo').selectOption('');
+  await expect(list.locator('li')).toHaveCount(2);
+  await shot(page, 'F2-historico-mobile-390');
+
+  // detalhes e ações continuam acessíveis
+  await card.getByRole('button', { name: /Ver detalhes/ }).click();
+  await expect(page.getByText(`Operação ${wdoId}`)).toBeVisible();
+  await expect(
+    page.getByLabel('Ações disponíveis').getByRole('button', { name: 'Anotar' }),
+  ).toBeVisible();
+  await shot(page, 'F2-detalhe-mobile-390');
+  await ctx.close();
+});

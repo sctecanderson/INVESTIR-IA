@@ -15,10 +15,77 @@ import {
 } from '@/domain/journal';
 import { fmtDecimal } from '@/lib/decimal';
 import { fmtDateTime } from '@/lib/format';
-import { dayEndExclusive, dayStart } from './labels';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { actionLabels, dayEndExclusive, dayStart } from './labels';
 import { Field, Money, StateBadge, btnCls, inputCls } from './ui';
 
 const PAGE = 20;
+
+/** Telas estreitas (< 768 px): cartões com tudo o que importa visível, sem rolagem horizontal. */
+function OperationCards({
+  ops,
+  onSelect,
+  selected,
+  caption,
+}: {
+  ops: Operation[];
+  onSelect: (id: string) => void;
+  selected?: string | null;
+  caption: string;
+}) {
+  return (
+    <ul aria-label={caption} className="space-y-3">
+      {ops.map((o) => {
+        const id = o.header.publicId;
+        const actions = actionLabels(o.state, o.allowedEvents);
+        return (
+          <li
+            key={id}
+            data-op-card={id}
+            className={`rounded border p-3 ${selected === id ? 'border-primary/60 bg-primary/5' : 'border-line bg-elevated/40'}`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{o.header.symbol}</span>
+                  <span className="text-sm">{o.header.direction}</span>
+                  <span className="num text-xs text-subtle">{o.header.contracts} ctr.</span>
+                </div>
+                <div className="num mt-0.5 text-xs text-subtle">{id}</div>
+              </div>
+              <StateBadge state={o.state} />
+            </div>
+            <div className="mt-2 flex items-end justify-between gap-2">
+              <div className="num min-w-0 text-xs text-subtle">
+                <div>
+                  Entrada {fmtDecimal(o.entryPrice, { min: 0 })} · Saída{' '}
+                  {fmtDecimal(o.exitPrice, { min: 0 })}
+                </div>
+                <div>{fmtDateTime(o.registeredAt)}</div>
+              </div>
+              <div className="shrink-0 whitespace-nowrap text-right">
+                <div className="text-[11px] text-subtle">Líquido</div>
+                <div className="text-base font-semibold">
+                  <Money value={o.result?.net} />
+                </div>
+              </div>
+            </div>
+            {actions.length > 0 && (
+              <p className="mt-2 text-[11px] text-muted">Ações: {actions.join(' · ')}</p>
+            )}
+            <button
+              className={`${btnCls} mt-2 w-full`}
+              onClick={() => onSelect(id)}
+              aria-label={`Ver detalhes de ${id}`}
+            >
+              Ver detalhes e ações
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function OperationsTable({
   ops,
@@ -31,6 +98,9 @@ export function OperationsTable({
   selected?: string | null;
   caption: string;
 }) {
+  const narrow = useMediaQuery('(max-width: 767px)');
+  if (narrow)
+    return <OperationCards ops={ops} onSelect={onSelect} selected={selected} caption={caption} />;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -139,7 +209,7 @@ export function History({
     <Card title="Histórico de operações">
       <form
         aria-label="Filtros do histórico"
-        className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-4"
+        className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
         onSubmit={(e) => e.preventDefault()}
       >
         <Field label="Ativo">

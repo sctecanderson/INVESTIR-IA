@@ -76,3 +76,16 @@ export function localToOffsetIso(v: string): string | null {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${y}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:${pad(se)}-03:00`;
 }
+
+/** Rótulos curtos das ações que a API permite (`allowedEvents`) para o estado atual. */
+export function actionLabels(state: string, allowed: string[]): string[] {
+  const out: string[] = [];
+  for (const e of allowed) {
+    if (e === 'ABERTA') out.push('Abrir');
+    else if (e === 'ENCERRADA') out.push('Encerrar');
+    else if (e === 'CANCELADA') out.push(state === 'ABERTA' ? 'Anular' : 'Cancelar');
+    else if (e === 'NOTA') out.push('Anotar');
+    else if (e === 'CORRIGIDA') out.push('Corrigir');
+  }
+  return out;
+}
