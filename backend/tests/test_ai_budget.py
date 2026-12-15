@@ -48,7 +48,7 @@ def test_check_budget_rules() -> None:
 
 def test_default_budget_is_3_50_for_openai_and_provider_defaults_to_anthropic() -> None:
     s = Settings(database_url="x")
-    assert s.openai_budget_usd == 3.50 and s.ai_provider == "anthropic" and s.openai_model is None
+    assert s.openai_budget_usd == 3.50 and s.ai_provider == "anthropic" and s.openai_model == "gpt-6-luna"
     assert s.openai_price_in_per_mtok is None and s.openai_price_out_per_mtok is None  # preço nunca chutado
 
 

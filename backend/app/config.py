@@ -30,6 +30,9 @@ def _provider() -> str:
     return p
 
 
+DEFAULT_OPENAI_MODEL = "gpt-6-luna"
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -48,7 +51,7 @@ class Settings:
     # --- multi-provedor: anthropic é o padrão até a OpenAI ser validada em chamada real ---
     ai_provider: str = "anthropic"
     openai_api_key: str | None = field(default=None, repr=False)
-    openai_model: str | None = None  # sem padrão: o modelo é escolha explícita do operador
+    openai_model: str | None = DEFAULT_OPENAI_MODEL  # padrão aprovado: gpt-6-luna (OPENAI_MODEL sobrescreve)
     openai_max_output_tokens: int = 8000  # inclui raciocínio interno
     openai_reasoning_effort: str = "low"  # none|low|medium|high|xhigh|max (mais esforço = mais tokens = mais custo)
     openai_price_in_per_mtok: float | None = None  # sem preço configurado ⇒ nenhuma chamada é enviada
@@ -84,7 +87,7 @@ class Settings:
             ai_max_per_minute=int(os.environ.get("AI_MAX_PER_MINUTE", "10")),
             ai_provider=_provider(),
             openai_api_key=os.environ.get("OPENAI_API_KEY") or None,
-            openai_model=os.environ.get("OPENAI_MODEL") or None,
+            openai_model=os.environ.get("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL,
             openai_max_output_tokens=int(os.environ.get("OPENAI_MAX_OUTPUT_TOKENS", "8000")),
             openai_reasoning_effort=_effort(),
             openai_price_in_per_mtok=_opt_float("OPENAI_PRICE_IN_PER_MTOK"),

@@ -70,7 +70,8 @@ app/services/ai_factory.py    escolhe o provedor por AI_PROVIDER (fora de app.ai
 - **Padrão: `AI_PROVIDER=anthropic`** até a OpenAI ser validada em chamada real.
 - O SDK `openai` é **opcional** (`pip install -e ".[openai]"`), importado só ao criar o cliente real; ausente ⇒ provedor desabilitado com mensagem clara.
 - A chave OpenAI só é enviada a `https://api.openai.com/v1` (`OPENAI_BASE_URL` do ambiente é ignorada de propósito).
-- Modelo (`OPENAI_MODEL`) e preços (`OPENAI_PRICE_IN/OUT_PER_MTOK`) **não têm padrão**.
+- Modelo (`OPENAI_MODEL`): padrão **`gpt-6-luna`** (decisão aprovada após a comparação com `gpt-6.1-terra`, que segue disponível
+  para testes, não como padrão). Preços (`OPENAI_PRICE_IN/OUT_PER_MTOK`) **não têm padrão**: sem preço, nenhuma chamada. O provedor padrão continua `anthropic`.
 
 ### Controle de custo e orçamento
 1. **Custo desconhecido nunca chama** (`CUSTO_DESCONHECIDO`): vale para qualquer fornecedor/modelo sem preço.
