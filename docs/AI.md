@@ -136,3 +136,11 @@ a tolerância também era frouxa (±0,5 para 3 casas). Agora:
 correlação, e "dados reais de mercado (a fonte é simulada)" só quando a fonte é simulada) + `Dado indisponível: <indicador>` para
 cada indicador sem valor. A lista escrita pelo modelo **substitui-se, nunca soma-se**: não chega ao usuário (nem pela API) e fica
 em `result_json.model_missing_information` só para auditoria. Fatos e interpretações do modelo permanecem separados e intactos.
+
+## Estado de validação dos provedores (fim da Etapa 7)
+| Provedor | Modelo | Implementação | Validação real |
+|---|---|---|---|
+| OpenAI | `gpt-6-luna` (padrão da integração) | concluída | **feita** (chamada única, custo ~US$ 0,0005; comparação com `gpt-6.1-terra`, que segue disponível, mas não é padrão) |
+| Anthropic | `claude-sonnet-5-5` (provedor padrão, `AI_PROVIDER=anthropic`) | concluída (`max_retries=0`, endpoint fixo) | **PENDENTE**: exige saldo no Console e `ANTHROPIC_API_KEY` como variável de ambiente; pré-cheque offline e script de chamada única já preparados (teto da execução: US$ 0,10) |
+
+Sem chave ou sem saldo, a IA fica indisponível, mas o motor quantitativo, os sinais e o Risk Engine seguem normais.
