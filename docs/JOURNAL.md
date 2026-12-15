@@ -147,3 +147,17 @@ Rota `/diario` (`frontend/src/modules/journal/`), consumindo somente a API `/api
 - Cada envio usa `Idempotency-Key`; repetir o mesmo conteúdo (ex.: após falha de rede) reaproveita a chave.
 - Em `VITE_DATA_SOURCE=mock` o Diário mostra indisponibilidade — nenhum dado fictício é fabricado.
 - Executar: backend com `DATABASE_URL` + `uvicorn --factory app.main:app_factory`, e `VITE_DATA_SOURCE=api npm run dev`.
+
+### Acabamento da 8.3
+
+- Banner em `/diario`: "REGISTRO MANUAL E SIMULADO" (as demais páginas mantêm "DADOS FICTÍCIOS").
+- Conflito 409 de estado: a operação é recarregada, a tela avisa e as ações passam a refletir o `allowedEvents` mais recente. A ação conflitante não é reenviada.
+- `occurredAt` opcional na abertura e no encerramento: data/hora de Brasília (UTC-3), enviada com fuso explícito (`-03:00`); em branco, o corpo é idêntico ao anterior. Ordem dos eventos e horário futuro continuam sendo validados pela API.
+- E2E (Playwright) contra backend + PostgreSQL de **teste**:
+
+```bash
+cd frontend
+TEST_DATABASE_URL="postgresql+psycopg://USUARIO:SENHA@127.0.0.1:5432/investir_ia_test" npm run e2e
+```
+
+  O banco precisa terminar em `_test` (o setup recusa qualquer outro), recebe `alembic upgrade head` e é esvaziado antes de cada teste pela via controlada (`journal.allow_truncate`, aceita só em bancos `*_test`). Sobe a API na porta 8010 e o Vite na 5183. Requer `psql` e o venv do backend (`E2E_PYTHON` para outro interpretador; `E2E_CHROMIUM` para outro navegador). `E2E_SCREENSHOTS=1` regrava `docs/img-8-3/`.

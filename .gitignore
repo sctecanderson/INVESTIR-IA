@@ -227,3 +227,7 @@ __marimo__/
 node_modules/
 frontend/dist/
 *.tsbuildinfo
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/

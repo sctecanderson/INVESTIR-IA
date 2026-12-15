@@ -1,0 +1,216 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resetJournal } from './db';
+
+/**
+ * E2E do Diário: navegador real → Vite → FastAPI → PostgreSQL de teste.
+ * Nenhum dado é fabricado no frontend: tudo o que aparece vem da API a partir do que o teste digita.
+ *
+ * Conta de referência (feita à mão, independente do backend): WIN, 2 contratos, +100 pontos,
+ * R$ 0,20/ponto → bruto R$ 40,00. Corretagem configurada em R$ 0,50 por contrato por lado:
+ * 2 × 0,50 × 2 contratos = R$ 2,00 → líquido R$ 38,00 (spread/derrapagem = 0).
+ */
+const SHOTS = process.env.E2E_SCREENSHOTS === '1';
+test.use({ deviceScaleFactor: SHOTS ? 2 : 1 });
+
+async function shot(page: Page, name: string) {
+  if (SHOTS) await page.screenshot({ path: `../docs/img-8-3/${name}.png`, fullPage: true });
+}
+
+/** Agora em Brasília (UTC-3) no formato de <input type="datetime-local"> com segundos. */
+const spNow = () =>
+  new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
+const pause = (page: Page, ms = 1100) => page.waitForTimeout(ms); // garante evento > registro
+
+const dd = (scope: Page | Locator, label: string) =>
+  scope
+    .locator('dt', { hasText: new RegExp(`^${label.replace(/[()]/g, '\\$&')}$`) })
+    .locator('xpath=following-sibling::dd');
+
+async function register(page: Page, symbol: 'WIN' | 'WDO', contracts: string) {
+  await page.getByRole('button', { name: /Nova operação/ }).click();
+  const f = page.getByRole('form', { name: 'Registrar operação' });
+  await f.getByLabel('Ativo').selectOption(symbol);
+  await f.getByLabel('Contratos').fill(contracts);
+  await f.getByLabel(/Entrada planejada/).fill('128000');
+  await f.getByLabel(/Stop planejado/).fill('127900');
+  await f.getByLabel(/Estratégia/).fill('Rompimento E2E');
+  await shot(page, '01-registro');
+  await f.getByRole('button', { name: 'Registrar operação' }).click();
+  await expect(page.getByLabel('Ações disponíveis')).toBeVisible();
+}
+
+test.beforeEach(() => resetJournal());
+
+test('banner: /diario é "registro manual e simulado"; outras páginas não mudam', async ({
+  page,
+}) => {
+  await page.goto('/diario');
+  const note = page.getByRole('note').first();
+  await expect(note).toContainText('REGISTRO MANUAL E SIMULADO');
+  await expect(note).not.toContainText('DADOS FICTÍCIOS');
+  await page.goto('/radar');
+  await expect(page.getByRole('note').first()).toContainText('DADOS FICTÍCIOS');
+});
+
+test('banco vazio: estados vazios, sem indicadores inventados', async ({ page }) => {
+  await page.goto('/diario');
+  await expect(page.getByText('Nenhuma operação registrada ainda.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Estatísticas' }).click();
+  await expect(page.getByText('Sem operações para estatísticas.')).toBeVisible();
+});
+
+test('fluxo completo: criar → abrir → encerrar → histórico → resultado financeiro', async ({
+  page,
+}) => {
+  await page.goto('/diario');
+  await register(page, 'WIN', '2');
+  await expect(page.getByText('DIA-WIN-00001').first()).toBeVisible();
+  await expect(page.getByText('PLANEJADA').first()).toBeVisible();
+
+  // abertura com data/hora real informada (Brasília) e preço com casa decimal
+  await pause(page);
+  const openedAt = spNow();
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  const fo = page.getByRole('form', { name: 'Abrir operação' });
+  await fo.getByLabel('Preço de entrada').fill('128000,5');
+  await fo.getByLabel(/Ocorreu em/).fill(openedAt);
+  await fo.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/DIA-WIN-00001: evento ABERTA registrado/)).toBeVisible();
+  await expect(dd(page, 'Entrada')).toContainText('128.000,5'); // precisão preservada
+
+  // fuso preservado: o horário exibido na trilha é o informado (HH:mm de Brasília)
+  const hhmm = openedAt.slice(11, 16);
+  const trail = page.getByRole('region', { name: 'Trilha de eventos' });
+  await expect(trail.getByRole('listitem').filter({ hasText: 'Aberta' })).toContainText(hhmm);
+
+  // encerramento
+  await pause(page);
+  await page.getByRole('button', { name: 'Encerrar', exact: true }).click();
+  const fc = page.getByRole('form', { name: 'Encerrar operação' });
+  await fc.getByLabel('Preço de saída').fill('128100,5');
+  await fc.getByLabel('Motivo de saída').selectOption('ALVO');
+  await fc.getByLabel(/Ocorreu em/).fill(spNow());
+  await fc.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/DIA-WIN-00001: evento ENCERRADA registrado/)).toBeVisible();
+
+  // resultado financeiro calculado pela API
+  await expect(dd(page, 'Pontos (bruto)')).toHaveText('+100');
+  await expect(dd(page, 'Resultado bruto')).toHaveText('R$ +40,00');
+  await expect(dd(page, 'Custos')).toHaveText('R$ 2,00');
+  await expect(dd(page, 'Resultado líquido')).toHaveText('R$ +38,00');
+  await shot(page, '02-detalhe');
+
+  // não há como editar nem excluir
+  await expect(page.getByRole('button', { name: /editar|excluir|apagar|remover/i })).toHaveCount(0);
+
+  // histórico com filtros
+  await page.getByRole('radio', { name: 'Histórico' }).click();
+  const filters = page.getByRole('form', { name: 'Filtros do histórico' });
+  await filters.getByLabel('Estado').selectOption('ENCERRADA');
+  const table = page.getByRole('table', { name: 'Histórico de operações do diário' });
+  await expect(table.getByRole('row').filter({ hasText: 'DIA-WIN-00001' })).toContainText(
+    'R$ +38,00',
+  );
+  await shot(page, '03-historico');
+  await filters.getByLabel('Ativo').selectOption('WDO');
+  await expect(page.getByText('Nenhuma operação encontrada com estes filtros.')).toBeVisible();
+  await filters.getByLabel('Ativo').selectOption('');
+  await filters.getByLabel('Estado').selectOption('PLANEJADA');
+  await expect(page.getByText('Nenhuma operação encontrada com estes filtros.')).toBeVisible();
+
+  // estatísticas (só encerradas) e painel
+  await page.getByRole('button', { name: 'Fechar detalhe' }).click();
+  await page.getByRole('radio', { name: 'Estatísticas' }).click();
+  await page.getByRole('radio', { name: 'Direção' }).click();
+  await expect(page.getByText(/Amostra pequena \(1 encerradas; mínimo 30\)/)).toBeVisible();
+  const net = page.getByText('Resultado líquido').first().locator('xpath=following-sibling::div');
+  await expect(net).toHaveText('R$ +38,00');
+  await expect(page.getByRole('row', { name: /COMPRA/ })).toContainText('R$ +38,00');
+  await shot(page, '04-estatisticas');
+  await page.getByRole('radio', { name: 'Resumo semanal' }).click();
+  await expect(page.getByText(/Frequência de ganhos/).first()).toBeVisible();
+  await shot(page, '05-semana');
+});
+
+test('occurredAt anterior ao registro: a API recusa, o erro aparece e o estado não muda', async ({
+  page,
+}) => {
+  await page.goto('/diario');
+  await register(page, 'WIN', '1');
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  const fo = page.getByRole('form', { name: 'Abrir operação' });
+  await fo.getByLabel('Preço de entrada').fill('128000');
+  await fo.getByLabel(/Ocorreu em/).fill('2020-01-01T10:00');
+  await fo.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(fo.getByRole('alert')).toBeVisible();
+  await expect(page.getByText('PLANEJADA').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Encerrar', exact: true })).toHaveCount(0);
+});
+
+test('cancelamento de PLANEJADA exige motivo e fica fora das estatísticas', async ({ page }) => {
+  await page.goto('/diario');
+  await register(page, 'WDO', '1');
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  const f = page.getByRole('form', { name: 'Cancelar operação' });
+  await f.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(f.getByRole('alert')).toHaveText('Informe o motivo.');
+  await f.getByLabel(/Motivo/).fill('Setup invalidado antes da entrada');
+  await f.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/evento CANCELADA registrado/)).toBeVisible();
+  await expect(page.getByText('Fora das estatísticas')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir', exact: true })).toHaveCount(0);
+});
+
+test('conflito 409: outra aba anula a operação; a ação é recusada e a tela se atualiza', async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ baseURL: 'http://127.0.0.1:5183' });
+  const a = await ctx.newPage();
+  const b = await ctx.newPage();
+  await a.goto('/diario');
+  await register(a, 'WIN', '1');
+  await pause(a);
+  await a.getByRole('button', { name: 'Abrir', exact: true }).click();
+  const fo = a.getByRole('form', { name: 'Abrir operação' });
+  await fo.getByLabel('Preço de entrada').fill('128000');
+  await fo.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(a.getByRole('button', { name: 'Encerrar', exact: true })).toBeVisible();
+
+  // aba B anula (cancelar uma ABERTA) — pela própria interface
+  await b.goto('/diario');
+  await b.getByRole('button', { name: /Ver detalhes de DIA-WIN-00001/ }).click();
+  await b.getByRole('button', { name: 'Anular', exact: true }).click();
+  const fb = b.getByRole('form', { name: /Anular operação/ });
+  await fb.getByLabel(/Motivo/).fill('Lançamento indevido');
+  await fb.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(b.getByText(/evento CANCELADA registrado/)).toBeVisible();
+
+  // aba A ainda mostra "Encerrar" (estado antigo) e tenta encerrar
+  await a.getByRole('button', { name: 'Encerrar', exact: true }).click();
+  const fc = a.getByRole('form', { name: 'Encerrar operação' });
+  await fc.getByLabel('Preço de saída').fill('128100');
+  await fc.getByRole('button', { name: 'Confirmar' }).click();
+
+  await expect(a.getByRole('alert').filter({ hasText: 'mudou de estado' })).toBeVisible();
+  await expect(a.getByText('ANULADA').first()).toBeVisible();
+  const actions = a.getByLabel('Ações disponíveis');
+  await expect(actions.getByRole('button', { name: 'Encerrar' })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'Anular' })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'Anotar' })).toBeVisible();
+  await expect(a.getByRole('form', { name: 'Encerrar operação' })).toHaveCount(0);
+  await ctx.close();
+});
+
+test('captura mobile (somente com E2E_SCREENSHOTS=1)', async ({ browser }) => {
+  test.skip(!SHOTS, 'gera apenas as capturas de documentação');
+  const ctx = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5183',
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+  });
+  const p = await ctx.newPage();
+  await p.goto('/diario');
+  await register(p, 'WIN', '1');
+  await shot(p, '06-mobile');
+  await ctx.close();
+});
