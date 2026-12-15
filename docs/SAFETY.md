@@ -6,3 +6,5 @@
 4. Score é "quantitativo"; nunca probabilidade enquanto `calibration != CALIBRADO`.
 5. O LLM (etapa 7) só lê sinais e produz texto; o motor quant não o importa.
 6. Segredos somente via variáveis de ambiente (`.env` fora do git).
+7. Gate de sinais no backend (`app/guards/gate.py`): dado desatualizado, inválido, sem origem ou não verificado ⇒ nenhum sinal e registro em `signal_blocks`.
+8. O WebSocket valida `Origin`; endpoints de controle do simulador só existem com `SIM_CONTROLS=true`.

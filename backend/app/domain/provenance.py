@@ -14,7 +14,7 @@ class DataMode(str, Enum):
 
 
 class DataQuality(str, Enum):
-    DEMO = "DEMO"  # fictício, sem valor de mercado
+    DEMO = "DEMO"  # fictício, íntegro, sem valor de mercado
     VALIDATED = "VALIDATED"
     UNVERIFIED = "UNVERIFIED"
 
@@ -27,14 +27,12 @@ class DataProvenance:
     as_of: datetime  # timestamp (tz-aware) do último dado
 
     def is_stale(self, now: datetime, max_age: timedelta) -> bool:
-        """Dados fictícios nunca são considerados frescos para fins de sinal real."""
-        if self.mode is DataMode.SIMULATED:
-            return False  # sinais simulados são rotulados como tal; sem relação com o relógio
+        """`now` é o relógio da fonte (no simulador, o relógio simulado)."""
         return now - self.as_of > max_age
 
 
 def may_generate_signal(p: DataProvenance, now: datetime, max_age: timedelta) -> bool:
-    """Guard: não gerar sinais com dados desatualizados ou não verificados."""
+    """Guard simples (origem/qualidade/idade). O gate completo está em app.guards.gate."""
     if p.quality is DataQuality.UNVERIFIED:
         return False
     return not p.is_stale(now, max_age)

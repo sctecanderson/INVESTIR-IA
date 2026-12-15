@@ -3,6 +3,7 @@ import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, Card, PageHeader, Segmented } from '@/components/ui/primitives';
 import { SignalCard, StatusBadge } from '@/components/signals/SignalCard';
 import { useDataProvider } from '@/data';
+import { useLive } from '@/data/live';
 import { useAsync } from '@/data/useAsync';
 import { INSTRUMENTS } from '@/data/mock/instruments';
 import type { Signal, SignalStatus, Symbol } from '@/domain/types';
@@ -100,8 +101,9 @@ function HistoryTable({ signals }: { signals: Signal[] }) {
 
 export function RadarPage() {
   const provider = useDataProvider();
-  const active = useAsync(() => provider.getSignals(), [provider]);
-  const history = useAsync(() => provider.getSignalHistory(), [provider]);
+  const { signalVersion } = useLive();
+  const active = useAsync(() => provider.getSignals(), [provider], [signalVersion]);
+  const history = useAsync(() => provider.getSignalHistory(), [provider], [signalVersion]);
   const [tab, setTab] = useState<Tab>('ativos');
   const [sym, setSym] = useState<SymFilter>('ALL');
   const [st, setSt] = useState<StatusFilter>('ALL');

@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { FlaskConical, MoreHorizontal, X } from 'lucide-react';
 import { cx } from '@/components/ui/primitives';
 import { BRAND_ICON, NAV } from './nav';
+import { LiveBanner } from './LiveBanner';
 
 export function DataSourceBanner() {
   return (
@@ -51,6 +52,7 @@ export function AppShell() {
   return (
     <div className="flex h-full flex-col">
       <DataSourceBanner />
+      <LiveBanner />
       <div className="flex min-h-0 flex-1">
         {/* Sidebar fixa: ícones no tablet, completa no desktop */}
         <aside className="hidden w-16 shrink-0 flex-col gap-1 border-r border-line bg-surface p-2 md:flex lg:w-56 lg:p-3">

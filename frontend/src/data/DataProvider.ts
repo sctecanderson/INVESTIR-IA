@@ -1,5 +1,6 @@
 import type {
   CalendarEvent,
+  DataStatus,
   Candle,
   Enveloped,
   Instrument,
@@ -27,4 +28,6 @@ export interface DataProvider {
   getSignalHistory(): Promise<Enveloped<Signal[]>>;
   getNews(): Promise<Enveloped<NewsItem[]>>;
   getCalendar(): Promise<Enveloped<CalendarEvent[]>>;
+  /** Frescor/validade dos dados e se o motor pode gerar sinais. */
+  getDataStatus(): Promise<DataStatus[]>;
 }

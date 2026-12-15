@@ -1,5 +1,6 @@
 import type {
   CalendarEvent,
+  DataStatus,
   Candle,
   DataMeta,
   Enveloped,
@@ -116,6 +117,17 @@ export class MockProvider implements DataProvider {
   }
   async getNews() {
     return this.env<NewsItem[]>(MOCK_NEWS);
+  }
+  async getDataStatus(): Promise<DataStatus[]> {
+    return (['WIN', 'WDO'] as const).map((symbol) => ({
+      symbol,
+      stale: false,
+      signalsAllowed: true,
+      reasons: [],
+      meta: metaFrom(generateOneMinute(symbol)),
+      ageSeconds: 0,
+      maxAgeSeconds: 180,
+    }));
   }
   async getCalendar() {
     return this.env<CalendarEvent[]>(MOCK_CALENDAR);

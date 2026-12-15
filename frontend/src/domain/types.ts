@@ -140,3 +140,18 @@ export interface Signal {
 }
 
 export type DataProviderErrorKind = 'NETWORK' | 'UNAVAILABLE';
+
+/* ---------- Estado dos dados / gate de sinais (backend) ---------- */
+export interface GateReason {
+  code: string;
+  message: string;
+}
+export interface DataStatus {
+  symbol: Symbol;
+  stale: boolean;
+  signalsAllowed: boolean;
+  reasons: GateReason[];
+  meta: DataMeta | null;
+  ageSeconds: number | null;
+  maxAgeSeconds: number;
+}

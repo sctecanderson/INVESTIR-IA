@@ -7,6 +7,8 @@ export type AsyncState<T> =
 export function useAsync<T>(
   fn: () => Promise<T>,
   deps: unknown[],
+  /** Mudanças aqui recarregam em silêncio (sem voltar ao estado de loading). */
+  refreshKeys: unknown[] = [],
 ): AsyncState<T> & { reload: () => void } {
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
   const [nonce, setNonce] = useState(0);
@@ -27,6 +29,23 @@ export function useAsync<T>(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, nonce]);
+
+  const firstRefresh = useRef(true);
+  useEffect(() => {
+    if (firstRefresh.current) {
+      firstRefresh.current = false;
+      return;
+    }
+    let alive = true;
+    fnRef.current().then(
+      (data) => alive && setState({ status: 'ready', data }),
+      () => undefined, // falha em atualização silenciosa mantém os dados atuais
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, refreshKeys);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   return { ...state, reload };

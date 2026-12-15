@@ -1,6 +1,7 @@
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, Card, Change } from '@/components/ui/primitives';
 import { useDataProvider } from '@/data';
+import { useLive } from '@/data/live';
 import { useAsync } from '@/data/useAsync';
 import { StatusBadge } from '@/components/signals/SignalCard';
 import { REGIME_LABEL, fmtDateTime, fmtNum, fmtPct } from '@/lib/format';
@@ -98,7 +99,8 @@ export function ConditionsCard() {
 
 export function RadarPreview() {
   const provider = useDataProvider();
-  const s = useAsync(() => provider.getSignals(), [provider]);
+  const { signalVersion } = useLive();
+  const s = useAsync(() => provider.getSignals(), [provider], [signalVersion]);
   return (
     <Card
       title="Radar de oportunidades"

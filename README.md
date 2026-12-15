@@ -5,7 +5,7 @@ Plataforma web de inteligência de mercado para a B3 (foco: mini-índice **WIN**
 
 ## Estrutura
 - `frontend/` React + TypeScript (estrito) + Vite + Tailwind + Lightweight Charts
-- `backend/` Python: indicadores de referência, regime, custos/validação de backtest, proveniência de dados
+- `backend/` Python: FastAPI + WebSocket + PostgreSQL (SQLAlchemy/Alembic), motor quantitativo, gate de dados, backtest (custos/validação)
 - `shared/fixtures/` candles e valores de referência (golden) para a paridade TS × Python
 - `docs/` decisões e segurança
 
@@ -22,4 +22,4 @@ cp .env.example .env && docker compose up -d   # PostgreSQL de desenvolvimento
 `frontend/src/lib/indicators/parity.test.ts` exige que a versão TypeScript produza os mesmos valores (tolerância 1e-9).
 O CI falha se as fixtures estiverem defasadas.
 
-Veja `docs/SAFETY.md` e `docs/ARCHITECTURE.md`.
+Veja `docs/BACKEND.md` (API, banco, execução integrada), `docs/SAFETY.md` e `docs/ARCHITECTURE.md`.
