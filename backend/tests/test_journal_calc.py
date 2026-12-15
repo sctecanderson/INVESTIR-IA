@@ -62,7 +62,9 @@ def test_parity_with_backtest_cost_model(direction: str, contracts: int, delta: 
     expected = model.round_trip_pnl(entry, entry + delta, side, contracts)
     mine = compute_result(direction, D(str(entry)), D(str(entry + delta)), contracts, spec,
                           JournalCosts(D("0.5"), D(2), D(1))).net
-    assert abs(float(mine) - expected) < 0.006  # diferença só de arredondamento a centavos
+    # só arredondamento: o Diário fecha cada parcela em centavos (limite teórico R$ 0,015); o backtest não arredonda.
+    # Detalhes, limites provados e equivalência por custo isolado: tests/test_journal_calc_equivalence.py
+    assert abs(float(mine) - expected) <= 0.015
 
 
 def test_r_multiple_needs_planned_stop() -> None:

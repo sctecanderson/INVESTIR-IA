@@ -1,7 +1,10 @@
 """Resultado financeiro de uma operação: bruto, custos e líquido (Decimal, centavos, determinístico).
 
-Mesma lógica do `backtest.costs` (paridade testada): compra paga acima e venda recebe abaixo (spread e derrapagem
-sempre CONTRA o operador), mais taxas por contrato e por lado. Custos são PARÂMETROS (padrão 0): nenhum valor de mercado
+Mesma REGRA do `backtest.costs` (compra paga acima e venda recebe abaixo; spread e derrapagem sempre CONTRA o operador;
+taxas por contrato e por lado), mas com DUAS diferenças de implementação, ambas intencionais e testadas
+(tests/test_journal_calc_equivalence.py): aqui tudo é Decimal (o backtest usa float) e cada parcela (bruto, taxas,
+execução) é arredondada a centavos antes de somar, para que as parcelas fechem exatamente (o backtest não arredonda).
+Efeito: diferença contra o backtest ≤ R$ 0,015 por operação (3 × meio centavo), nula quando as parcelas já são centavos. Custos são PARÂMETROS (padrão 0): nenhum valor de mercado
 embutido. Todos os preços são os INFORMADOS pelo operador; nada aqui consulta mercado nem envia ordens.
 """
 
