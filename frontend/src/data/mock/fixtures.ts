@@ -1,0 +1,141 @@
+import type { CalendarEvent, MarketIndicator, NewsItem } from '@/domain/types';
+
+/** Todos os textos abaixo são FICTÍCIOS e servem apenas para demonstrar a interface. */
+export const MOCK_INDICATORS: MarketIndicator[] = [
+  { id: 'ibov', label: 'Ibovespa', value: 128410, changePct: 0.42, decimals: 0 },
+  { id: 'usdbrl', label: 'Dólar comercial', value: 5.8132, changePct: -0.18, decimals: 4 },
+  { id: 'di', label: 'DI Jan/29', value: 13.62, changePct: 0.05, decimals: 2, suffix: '% a.a.' },
+  { id: 'spx', label: 'S&P 500 fut.', value: 6021.5, changePct: 0.27, decimals: 1 },
+  { id: 'vix', label: 'VIX', value: 15.8, changePct: -2.1, decimals: 1 },
+  { id: 'brent', label: 'Brent', value: 74.2, changePct: 0.9, decimals: 2 },
+  { id: 'vale', label: 'Minério (SGX)', value: 104.6, changePct: -0.35, decimals: 1 },
+  { id: 'dxy', label: 'DXY', value: 106.1, changePct: 0.11, decimals: 2 },
+];
+
+export const MOCK_CONTEXT_QUOTES = [
+  {
+    symbol: 'IBOV',
+    name: 'Ibovespa (spot)',
+    last: 128410,
+    prevClose: 127870,
+    high: 128730,
+    low: 127790,
+    volume: null,
+    decimals: 0,
+  },
+  {
+    symbol: 'PETR4',
+    name: 'Petrobras PN',
+    last: 38.42,
+    prevClose: 38.1,
+    high: 38.67,
+    low: 38.02,
+    volume: 41200000,
+    decimals: 2,
+  },
+  {
+    symbol: 'VALE3',
+    name: 'Vale ON',
+    last: 61.18,
+    prevClose: 61.55,
+    high: 61.7,
+    low: 60.95,
+    volume: 28900000,
+    decimals: 2,
+  },
+  {
+    symbol: 'ITUB4',
+    name: 'Itaú Unibanco PN',
+    last: 33.9,
+    prevClose: 33.66,
+    high: 34.05,
+    low: 33.6,
+    volume: 22100000,
+    decimals: 2,
+  },
+];
+
+export const MOCK_NEWS: NewsItem[] = [
+  {
+    id: 'n1',
+    title: 'Comitê de política monetária mantém tom cauteloso em ata (exemplo)',
+    summary: 'Texto fictício: trechos da ata sugerem cautela com inflação de serviços.',
+    source: 'Simulado',
+    publishedAt: '2026-12-11T14:10:00-03:00',
+    impact: 'ALTO',
+    tags: ['Juros', 'DI'],
+  },
+  {
+    id: 'n2',
+    title: 'Dólar global recua após dados de emprego (exemplo)',
+    summary: 'Texto fictício: índice DXY perde força e moedas emergentes avançam.',
+    source: 'Simulado',
+    publishedAt: '2026-12-11T10:35:00-03:00',
+    impact: 'MEDIO',
+    tags: ['Câmbio', 'WDO'],
+  },
+  {
+    id: 'n3',
+    title: 'Petróleo oscila com estoques acima do esperado (exemplo)',
+    summary: 'Texto fictício: Brent alterna entre alta e baixa na sessão.',
+    source: 'Simulado',
+    publishedAt: '2026-12-11T09:50:00-03:00',
+    impact: 'MEDIO',
+    tags: ['Commodities', 'WIN'],
+  },
+  {
+    id: 'n4',
+    title: 'Arrecadação federal fecha mês em linha com projeções (exemplo)',
+    summary: 'Texto fictício: resultado sem surpresas relevantes para o mercado.',
+    source: 'Simulado',
+    publishedAt: '2026-12-10T17:20:00-03:00',
+    impact: 'BAIXO',
+    tags: ['Fiscal'],
+  },
+];
+
+export const MOCK_CALENDAR: CalendarEvent[] = [
+  {
+    id: 'c1',
+    title: 'IPCA (exemplo)',
+    country: 'BR',
+    at: '2026-12-14T09:00:00-03:00',
+    impact: 'ALTO',
+    previous: '0,31%',
+    forecast: '0,28%',
+  },
+  {
+    id: 'c2',
+    title: 'Decisão de juros do FOMC (exemplo)',
+    country: 'US',
+    at: '2026-12-16T16:00:00-03:00',
+    impact: 'ALTO',
+    previous: '4,50%',
+    forecast: '4,25%',
+  },
+  {
+    id: 'c3',
+    title: 'Vendas no varejo (exemplo)',
+    country: 'US',
+    at: '2026-12-17T10:30:00-03:00',
+    impact: 'MEDIO',
+    previous: '0,4%',
+    forecast: '0,3%',
+  },
+  {
+    id: 'c4',
+    title: 'Decisão de juros do Copom (exemplo)',
+    country: 'BR',
+    at: '2026-12-17T18:30:00-03:00',
+    impact: 'ALTO',
+    previous: '12,25%',
+    forecast: '12,25%',
+  },
+  {
+    id: 'c5',
+    title: 'Saldo de caixa do Caged (exemplo)',
+    country: 'BR',
+    at: '2026-12-18T15:00:00-03:00',
+    impact: 'BAIXO',
+  },
+];

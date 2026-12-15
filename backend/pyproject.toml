@@ -1,0 +1,24 @@
+[project]
+name = "investir-ia-backend"
+version = "0.1.0"
+description = "Motor quantitativo e API do Dinho INVESTIR-IA"
+requires-python = ">=3.11"
+dependencies = []  # FastAPI/SQLAlchemy entram na etapa 6 (backend v1)
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.mypy]
+strict = true
+files = ["app", "scripts"]
