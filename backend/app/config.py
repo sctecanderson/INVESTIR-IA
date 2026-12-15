@@ -63,6 +63,14 @@ class Settings:
     # diagnóstico de respostas rejeitadas pela política (nunca exposto pela API; purga automática)
     ai_store_rejected: bool = True
     ai_rejected_retention_days: int = 7
+    # Risk Engine (etapa 8.1): valores de DEMONSTRAÇÃO, todos configuráveis; sem valores de mercado embutidos
+    risk_capital_brl: float = 10000.0
+    risk_per_trade_pct: float = 1.0
+    risk_max_daily_loss_pct: float = 3.0
+    risk_stop_cooldown_min: int = 15
+    risk_max_contracts: int = 5
+    risk_max_drawdown_pct: float = 6.0
+    risk_blocked_regimes: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -97,4 +105,13 @@ class Settings:
             ai_daily_budget_usd=_opt_float("AI_DAILY_BUDGET_USD"),
             ai_store_rejected=_bool("AI_STORE_REJECTED", True),
             ai_rejected_retention_days=int(os.environ.get("AI_REJECTED_RETENTION_DAYS", "7")),
+            risk_capital_brl=float(os.environ.get("RISK_CAPITAL_BRL", "10000")),
+            risk_per_trade_pct=float(os.environ.get("RISK_PER_TRADE_PCT", "1")),
+            risk_max_daily_loss_pct=float(os.environ.get("RISK_MAX_DAILY_LOSS_PCT", "3")),
+            risk_stop_cooldown_min=int(os.environ.get("RISK_STOP_COOLDOWN_MIN", "15")),
+            risk_max_contracts=int(os.environ.get("RISK_MAX_CONTRACTS", "5")),
+            risk_max_drawdown_pct=float(os.environ.get("RISK_MAX_DRAWDOWN_PCT", "6")),
+            risk_blocked_regimes=tuple(
+                r.strip() for r in os.environ.get("RISK_BLOCKED_REGIMES", "").split(",") if r.strip()
+            ),
         )
