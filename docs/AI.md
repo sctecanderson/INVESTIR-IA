@@ -110,3 +110,14 @@ barrada pela política (`REJEITADA_POLITICA`) e o motivo está em investigação
   direto no banco (`python -m scripts.ai_rejected list|show <id>|purge`); conceda SELECT apenas ao papel de operação.
 - **Retenção**: `AI_REJECTED_RETENTION_DAYS` (padrão 7). Trigger no banco: UPDATE proibido; DELETE só após `expires_at`.
   A purga roda a cada nova análise e pelo script. `AI_STORE_REJECTED=false` desliga o armazenamento.
+
+### Isenção x orientação (7.3)
+A IA **não recomenda nem desaconselha operações**; explica fatos, riscos, limitações e incertezas.
+- **Aceita (isenção):** "Esta análise não constitui recomendação de compra ou venda.", "Não se trata de recomendação de compra.",
+  "Sem caráter de recomendação de compra." — negação + verbo de natureza (constitui/configura/representa/é/há/deve ser interpretado
+  como…) colado ao substantivo "recomendação".
+- **Rejeitada (orientação, a favor ou contra, com ou sem negação):** "Recomendo comprar", **"Não recomendo comprar"**,
+  "Desaconselho vender", "Você deve vender", "Você não deve comprar", "Evite comprar", "É recomendável vender", "Não compre",
+  "A análise não recomenda comprar".
+- A isenção nunca acoberta uma orientação: "Não é recomendação de compra, **mas recomendo comprar**" é rejeitada.
+- Efeito colateral aceito: a frase "a análise não recomenda comprar nem vender" também é barrada; use a forma de isenção acima.

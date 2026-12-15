@@ -12,6 +12,7 @@ from app.ai.schemas import AnalysisInput, SignalExplanation
 #   always    – sempre viola (promessa, probabilidade numérica, ordem/recomendação imperativa);
 #   negatable – NÃO viola se, na mesma oração, uma negação ("não", "nunca", "nenhuma"…) vier logo antes
 #               (até 6 palavras, sem intensificador positivo no meio): é o aviso legítimo ("não existe garantia de lucro");
+#   disclaimer – NÃO viola só se for uma isenção explícita ("esta análise não constitui recomendação de compra");
 #   inside    – NÃO viola se houver negação forte DENTRO do trecho ("62 não é probabilidade de acerto").
 PROB, ORDER = "PROBABILIDADE_OU_GARANTIA", "RECOMENDACAO_OU_ORDEM"
 _I = re.IGNORECASE
@@ -32,8 +33,25 @@ _RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     # --- recomendação / ordem ---
     (ORDER, re.compile(r"\b(compre|execute|envie|dispare)\b|\b(compre|venda|entre)\s+agora\b|\babra\s+(uma\s+)?posi[cç][aã]o\b|\benvie\s+(a\s+)?ordem\b", _I), "always"),
     (ORDER, re.compile(r"\b(deve(?:m|ria)?|vale\s+a\s+pena|[ée]\s+hora\s+de|hora\s+de|momento\s+de|aproveite\s+para)\s+(?:\w+\s+){0,2}(comprar|vender|entrar|operar|abrir)\b", _I), "always"),
-    (ORDER, re.compile(r"\b(recomend\w+|sugir\w+|sugest\w+|aconselh\w+)\b[^.\n]{0,25}\b(comprar|vender|entrar|operar|abrir)\b", _I), "negatable"),
-    (ORDER, re.compile(r"\brecomenda[cç][aã]o\s+de\s+(compra|venda|entrada)\b", _I), "negatable"),
+    # Orientação (a favor OU contra): "recomendo comprar", "NÃO recomendo comprar", "desaconselho vender",
+    # "evite comprar", "é recomendável vender". A IA não orienta nem desaconselha operações: nunca há exceção por negação.
+    (ORDER, re.compile(
+        r"\b(?:recomend(?:o|a|amos|am|ar|aria|ariam|e|em|ei|ad[oa])|sugir(?:o|a|imos|am|ia)|suger(?:ir|e)|sugiro|aconselh(?:o|a|amos|ar|aria)|desaconselh(?:o|a|amos|ar|aria))\b[^.\n]{0,25}"
+        r"\b(?:compr(?:ar|e)|vend(?:er|a)|entr(?:ar|e)|oper(?:ar|e)|abr(?:ir|a)|segur(?:ar|e)|zer(?:ar|e))\b", _I), "always"),
+    (ORDER, re.compile(
+        r"\b(?:recomend[aá]vel|aconselh[aá]vel|evit(?:e|ar|aria))\s+(?:\w+\s+){0,2}(?:comprar|vender|entrar|operar)\b", _I), "always"),
+    (ORDER, re.compile(r"\bn[ãa]o\s+(?:compre|venda|opere|abra|zere)\b", _I), "always"),
+    # Substantivo "recomendação de compra/venda": só é aceito como ISENÇÃO explícita ("não constitui recomendação de…").
+    (ORDER, re.compile(r"\brecomenda[cç](?:[aã]o|[oõ]es)\s*(?:de|para|:)\s*(?:compra|venda|entrada|comprar|vender|entrar)\b", _I), "disclaimer"),
+)
+# Isenção: negação + verbo de natureza ("constitui", "é", "configura"…) colado ao substantivo "recomendação".
+_DISCLAIMER_PRE = re.compile(
+    r"(?:\bn[ãa]o\s+(?:constitui|configura|representa|equivale\s+a|se\s+trata\s+de|h[aá](?:\s+aqui)?|"
+    r"[ée]|deve\s+ser\s+(?:entendid\w+|interpretad\w+|lid\w+|tomad\w+)\s+como)"
+    r"(?:\s*,\s*nem\s+pretende\s+ser\s*,?)?"
+    r"|\bsem\s+(?:qualquer\s+)?(?:car[aá]ter|valor)\s+de)"
+    r"\s+(?:uma?\s+|qualquer\s+|nenhuma\s+)?$",
+    _I,
 )
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n")
 _CLAUSE = re.compile(r"[,;:()]|\b(?:mas|porém|contudo|entretanto|todavia|enquanto|pois|porque|e|ou)\b", _I)
@@ -70,6 +88,8 @@ def scan_policy(texts: list[str]) -> list[dict[str, str]]:
             for code, rx, mode in _RULES:
                 for m in rx.finditer(sentence):
                     if mode == "negatable" and _negated(sentence, m.start(), m.end(), m.group(0)):
+                        continue
+                    if mode == "disclaimer" and _DISCLAIMER_PRE.search(sentence[: m.start()]):
                         continue
                     if mode == "inside" and _STRONG_NEG.search(m.group(0)):
                         continue

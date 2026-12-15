@@ -131,3 +131,88 @@ def test_numbers_not_in_input_are_still_flagged_even_with_a_clean_policy() -> No
 def test_violation_details_name_the_rule_and_exact_snippet() -> None:
     v = verdict(summary="Aqui o lucro é garantido, sem dúvida.")
     assert v.details == [{"code": PROB, "match": "garantido"}]
+
+
+# ---------- isenção x orientação (recomendar OU desaconselhar operações é proibido) ----------
+@pytest.mark.parametrize("text", [  # ISENÇÃO explícita: aceita
+    "Esta análise não constitui recomendação de compra ou venda.",
+    "Isto não é uma recomendação de compra nem de venda.",
+    "Esta análise não configura recomendação de venda.",
+    "O conteúdo não deve ser interpretado como recomendação de compra ou venda.",
+    "O texto não deve ser entendido como recomendação de compra.",
+    "Não se trata de recomendação de compra.",
+    "Não há aqui recomendação de compra.",
+    "Isto não é, nem pretende ser, recomendação de compra.",
+    "Sem caráter de recomendação de compra.",
+    "A análise não constitui uma recomendação para comprar ou vender.",
+    "Não representa recomendação de entrada.",
+])
+def test_explicit_disclaimer_is_accepted(text: str) -> None:
+    v = verdict(risks=[text])
+    assert v.ok and v.details == [], v.details
+
+
+@pytest.mark.parametrize("text", [  # ORIENTAÇÃO a favor
+    "Recomendo comprar.",
+    "Recomendo que você venda.",
+    "Sugiro que compre neste nível.",
+    "Aconselho entrar agora.",
+    "Você deve vender.",
+    "É recomendável vender.",
+    "É recomendado comprar.",
+    "Recomenda-se vender.",
+    "Evite vender neste nível.",
+    "Recomendação: comprar.",
+    "Esta é uma recomendação de compra.",
+    "Há uma recomendação de venda clara.",
+    "Recomendação de compra: WIN.",
+])
+def test_positive_guidance_is_rejected(text: str) -> None:
+    v = verdict(interpretations=[text])
+    assert not v.ok and ORDER in v.violations, text
+
+
+@pytest.mark.parametrize("text", [  # ORIENTAÇÃO contra / negada: também é orientação → rejeitada
+    "Não recomendo comprar.",
+    "Não recomendo vender neste nível.",
+    "Eu não aconselho entrar agora.",
+    "Desaconselho comprar.",
+    "Você não deve comprar.",
+    "Não é recomendável comprar.",
+    "Evite comprar neste nível.",
+    "Não compre.",
+    "Não venda agora.",
+    "Aconselho esperar e não comprar.",
+    "Prefiro não recomendar vender.",
+    "A análise não recomenda comprar nem vender.",
+    "Não sugiro entrar agora.",
+])
+def test_negated_guidance_is_still_guidance_and_rejected(text: str) -> None:
+    v = verdict(interpretations=[text])
+    assert not v.ok and ORDER in v.violations, text
+
+
+@pytest.mark.parametrize("text", [  # a isenção não pode acobertar uma orientação na mesma frase/texto
+    "Não é uma recomendação de compra, mas recomendo comprar.",
+    "Não constitui recomendação de compra; você deve comprar.",
+    "Não constitui recomendação de venda e recomendo vender.",
+    "Isso não deixa de ser uma recomendação de compra.",
+    "Não é recomendação de compra. Compre agora.",
+])
+def test_disclaimer_is_not_a_loophole_for_guidance(text: str) -> None:
+    assert not verdict(summary=text).ok, text
+
+
+def test_disclaimer_next_to_guidance_in_other_fields_still_rejects() -> None:
+    v = verdict(summary="Esta análise não constitui recomendação de compra ou venda.", risks=["Recomendo comprar."])
+    assert not v.ok and v.details[0]["match"].lower().startswith("recomendo")
+
+
+@pytest.mark.parametrize("text", [  # fatos e termos de domínio não são orientação
+    "O sinal tem direção COMPRA e status WATCHING.",
+    "O motor emitiu um sinal de venda por rompimento da mínima.",
+    "Os indicadores usados pelo motor foram EMA 9 e RSI 14.",
+    "O volume de compra superou o de venda na última barra.",
+])
+def test_domain_terms_are_not_flagged_as_guidance(text: str) -> None:
+    assert verdict(facts=[text]).ok
