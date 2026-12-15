@@ -1,4 +1,9 @@
-"""Parâmetros do Risk Engine. Tudo configurável; os padrões são apenas de DEMONSTRAÇÃO (não são valores de mercado)."""
+"""Parâmetros do Risk Engine. Tudo configurável.
+
+Os valores padrão (capital R$ 10.000, risco 1%, perda diária 3%, pós-stop 15 min, teto de 5 contratos, drawdown 6%)
+são exemplos DEMONSTRATIVOS para o ambiente simulado. NÃO são recomendação de capital, de risco, de limite nem de
+tamanho de posição, e não são valores de mercado: cada operador deve definir os seus.
+"""
 
 from __future__ import annotations
 
@@ -37,6 +42,7 @@ class ContractSpec:
     symbol: str
     point_value: Decimal  # R$ por ponto, por contrato
     tick: Decimal  # menor variação de preço, em pontos
+    homologated: bool = False  # True só após conferência oficial (B3/corretora); nenhuma especificação do projeto é
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "point_value", _need("point_value", self.point_value))
@@ -46,6 +52,11 @@ class ContractSpec:
         if self.point_value <= 0 or self.tick <= 0:
             raise RiskConfigError("point_value e tick devem ser positivos")
 
+    def snapshot(self) -> dict[str, str]:
+        status = "HOMOLOGADA" if self.homologated else "DEMONSTRACAO_NAO_HOMOLOGADA"
+        return {"symbol": self.symbol, "point_value": str(self.point_value), "tick": str(self.tick),
+                "homologated": str(self.homologated).lower(), "status": status}
+
 
 @dataclass(frozen=True)
 class RiskParams:
@@ -53,8 +64,8 @@ class RiskParams:
     risk_per_trade_pct: Decimal = Decimal(1)  # % do capital arriscado por operação
     max_daily_loss_pct: Decimal = Decimal(3)  # % do capital: perda diária que aciona o circuit breaker
     stop_cooldown_minutes: int = 15  # bloqueio após uma operação encerrada no stop (0 desliga)
-    max_contracts: int = 5  # teto de contratos, independente do cálculo de risco
-    max_drawdown_pct: Decimal = Decimal(6)  # % do capital: queda do pico da curva que aciona o bloqueio
+    max_contracts: int = 5  # teto de contratos, independente do cálculo de risco (padrão demonstrativo)
+    max_drawdown_pct: Decimal = Decimal(6)  # % do capital: queda pico→vale que aciona o bloqueio (padrão demonstrativo)
     blocked_regimes: frozenset[str] = field(default_factory=frozenset)  # regimes que bloqueiam novas entradas
     timezone: str = "America/Sao_Paulo"  # fuso que define o "dia" do circuit breaker diário
 

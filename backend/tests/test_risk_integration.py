@@ -46,7 +46,7 @@ def test_unconfirmed_neutral_signal_is_blocked_with_auditable_reasons(db, signal
     d = evaluate_signal(db, signal_id, RiskParams(), [], NOW)
     assert not d.allowed and d.contracts == 0
     assert {"DIRECAO_INVALIDA", "SINAL_NAO_CONFIRMADO"} <= set(d.codes)
-    assert d.to_dict()["blocks"] and d.params["capital"] == "10000"
+    assert d.to_dict()["risk_decision"]["blocks"] and d.params["capital"] == "10000"
 
 
 @pytest.mark.parametrize("direction", ["COMPRA", "VENDA"])
@@ -118,3 +118,33 @@ def test_no_external_calls_during_risk_evaluation(db, engine, signal_id) -> None
     db.expire_all()
     evaluate_signal(db, signal_id, RiskParams(), [], NOW)
     assert EXTERNAL_ATTEMPTS == []
+
+
+def test_demo_specs_are_never_homologated() -> None:
+    assert set(DEMO_SPECS) == {"WIN", "WDO"}
+    for s in DEMO_SPECS.values():
+        assert s.homologated is False and s.snapshot()["status"] == "DEMONSTRACAO_NAO_HOMOLOGADA"
+
+
+def test_decision_from_a_real_signal_reports_demo_contract_and_no_execution(db, engine, signal_id) -> None:  # type: ignore[no-untyped-def]
+    _confirm(engine, signal_id)
+    db.expire_all()
+    d = evaluate_signal(db, signal_id, RiskParams(), [], NOW).to_dict()
+    assert d["contract"]["status"] == "DEMONSTRACAO_NAO_HOMOLOGADA"
+    assert d["execution"]["executed"] is False and d["execution"]["orders_sent"] == 0
+
+
+def test_evaluation_works_inside_a_read_only_transaction_for_every_signal(db, engine, signal_id) -> None:  # type: ignore[no-untyped-def]
+    """Prova mais forte: com a transação em modo SOMENTE LEITURA do PostgreSQL, qualquer escrita falharia."""
+    _confirm(engine, signal_id)
+    db.expire_all()
+    before = _snapshot(engine)
+    db.execute(text("SET TRANSACTION READ ONLY"))
+    ids = [r[0] for r in db.execute(text("SELECT public_id FROM signals ORDER BY id"))]
+    assert ids
+    for pid in ids:
+        evaluate_signal(db, pid, RiskParams(), [ClosedTrade(NOW - timedelta(minutes=3), D(-20), True)], NOW)
+    with pytest.raises(Exception, match="read-only"):  # sanidade: o modo realmente impede escrita
+        db.execute(text("UPDATE signals SET score = score"))
+    db.rollback()
+    assert _snapshot(engine) == before

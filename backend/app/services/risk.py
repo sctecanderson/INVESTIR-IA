@@ -18,8 +18,10 @@ from app.config import Settings
 from app.db.models import Signal
 from app.risk import ClosedTrade, ContractSpec, Decision, OrderPlan, RiskParams, evaluate
 
+# homologated=False: especificações de DEMONSTRAÇÃO, NÃO homologadas para uso real (B3/corretora não conferidas)
 DEMO_SPECS: dict[str, ContractSpec] = {
-    s.symbol: ContractSpec(s.symbol, Decimal(str(s.point_value)), Decimal(str(s.tick))) for s in (WIN, WDO)
+    s.symbol: ContractSpec(s.symbol, Decimal(str(s.point_value)), Decimal(str(s.tick)), homologated=False)
+    for s in (WIN, WDO)
 }
 
 

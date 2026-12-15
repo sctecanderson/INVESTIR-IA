@@ -43,8 +43,9 @@ def test_every_check_is_recorded_for_audit() -> None:
 
 def test_decision_serializes_to_json_without_loss() -> None:
     d = ev(trades=[tr(5, -50, True)]).to_dict()
-    assert json.loads(json.dumps(d))["blocks"][0]["code"] == "REVENGE_TRADING"
-    assert d["allowed"] is False and d["contracts"] == 0
+    back = json.loads(json.dumps(d))
+    assert back["risk_decision"]["blocks"][0]["code"] == "REVENGE_TRADING"
+    assert d["risk_decision"]["allowed"] is False and d["risk_decision"]["authorized_contracts"] == 0
 
 
 def test_blocked_decision_authorizes_zero_contracts_but_keeps_sizing_for_audit() -> None:
@@ -134,3 +135,66 @@ def test_decision_is_deterministic() -> None:
     a = ev(trades=[tr(5, -10, True)], regime="TENDENCIA", signal_status="BUY")
     b = ev(trades=[tr(5, -10, True)], regime="TENDENCIA", signal_status="BUY")
     assert a == b
+
+
+# ---------- revisão final 8.1 ----------
+def test_regime_has_four_distinct_states_and_only_blocked_blocks() -> None:
+    blocked = RiskParams(max_contracts=100, blocked_regimes=frozenset({"ALTA_VOLATILIDADE"}))
+
+    def state(**kw):  # type: ignore[no-untyped-def]
+        r = ev(**kw)
+        chk = next(c for c in r.checks if c.code == "REGIME_BLOQUEADO")
+        return chk.detail["estado"], chk.detail["lista_configurada"], r.allowed, r.codes
+
+    assert state(regime="ALTA_VOLATILIDADE") == ("SEM_LISTA_DE_BLOQUEIO", False, True, ())  # não configurado
+    assert state(regime="TENDENCIA", params=blocked) == ("PERMITIDO", True, True, ())  # configurado e permitido
+    assert state(regime="ALTA_VOLATILIDADE", params=blocked) == ("BLOQUEADO", True, False, ("REGIME_BLOQUEADO",))
+    assert state(regime=None, params=blocked) == ("NAO_INFORMADO", True, True, ())  # não informado: registrado à parte
+    assert state(regime=None)[0] == "NAO_INFORMADO"
+
+
+def test_max_contracts_is_never_exceeded_across_a_parameter_sweep() -> None:
+    entries = (128000, 5000)
+    for cap in (1, 2, 3, 5, 9, 50):
+        for pct in ("0.1", "1", "10", "100"):
+            for capital in (1_000, 10_000, 1_000_000):
+                p = RiskParams(capital=D(capital), risk_per_trade_pct=D(pct), max_contracts=cap)
+                for stop_dist in (5, 10, 55, 500):
+                    plan_win = OrderPlan.of("WIN", "COMPRA", entries[0], entries[0] - stop_dist, (entries[0] + 100,))
+                    for spec, pl in ((WIN, plan_win),):
+                        d = evaluate(pl, spec, p, [], NOW)
+                        assert d.contracts <= cap and (d.sizing is None or d.sizing.contracts <= cap)
+                        assert d.sizing is not None and d.sizing.risk_total <= d.sizing.risk_budget
+                        # solicitar acima do teto sempre bloqueia
+                        assert "TAMANHO_EXCEDIDO" in evaluate(pl, spec, p, [], NOW, requested_contracts=cap + 1).codes
+
+
+def test_decision_separates_calculated_plan_risk_decision_and_execution() -> None:
+    ok = ev(good(), regime="TENDENCIA", signal_status="BUY").to_dict()
+    assert set(ok) == {"calculated_plan", "risk_decision", "execution", "contract", "checks", "params", "evaluated_at"}
+    assert ok["risk_decision"]["status"] == "PERMITIDA" and ok["risk_decision"]["authorized_contracts"] == 9
+    assert ok["execution"] == {"executed": False, "orders_sent": 0,
+                               "note": "O Risk Engine apenas permite ou bloqueia; não executa nem envia ordens."}
+    # bloqueada: o plano calculado continua visível, mas nada é autorizado
+    bl = ev(good(), trades=[tr(5, -10, True)])
+    d = bl.to_dict()
+    assert d["calculated_plan"]["contracts"] == 9 and d["risk_decision"]["authorized_contracts"] == 0
+    assert d["risk_decision"]["status"] == "BLOQUEADA" and d["execution"]["executed"] is False
+    assert bl.status == "BLOQUEADA" and bl.executed is False and ok["calculated_plan"] != ok["risk_decision"]
+    # plano inválido: não há plano calculado
+    assert ev(OrderPlan.of("WIN", "NEUTRO", 1, 2, ())).to_dict()["calculated_plan"] is None
+
+
+def test_decision_has_no_execution_capability() -> None:
+    d = ev()
+    assert d.executed is False
+    for attr in ("execute", "send_order", "place_order", "submit"):
+        assert not hasattr(d, attr)
+
+
+def test_contract_spec_is_reported_as_demo_not_homologated_by_default() -> None:
+    assert WIN.homologated is False and WIN.snapshot()["status"] == "DEMONSTRACAO_NAO_HOMOLOGADA"
+    c = ev().to_dict()["contract"]
+    assert c["homologated"] == "false" and c["status"] == "DEMONSTRACAO_NAO_HOMOLOGADA" and c["symbol"] == "WIN"
+    official = ContractSpec("WIN", D("0.20"), D(5), homologated=True)  # só com conferência oficial explícita
+    assert official.snapshot()["status"] == "HOMOLOGADA"

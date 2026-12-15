@@ -63,7 +63,8 @@ class Settings:
     # diagnóstico de respostas rejeitadas pela política (nunca exposto pela API; purga automática)
     ai_store_rejected: bool = True
     ai_rejected_retention_days: int = 7
-    # Risk Engine (etapa 8.1): valores de DEMONSTRAÇÃO, todos configuráveis; sem valores de mercado embutidos
+    # Risk Engine (etapa 8.1): padrões DEMONSTRATIVOS (incl. 6% de drawdown e 5 contratos), todos configuráveis;
+    # não são recomendação nem valores de mercado
     risk_capital_brl: float = 10000.0
     risk_per_trade_pct: float = 1.0
     risk_max_daily_loss_pct: float = 3.0

@@ -36,22 +36,39 @@ class Check:
 @dataclass(frozen=True)
 class Decision:
     allowed: bool
-    contracts: int  # 0 quando bloqueado
-    sizing: Sizing | None
+    contracts: int  # contratos AUTORIZADOS (0 se bloqueado); o valor calculado está em sizing.contracts
+    sizing: Sizing | None  # PLANO CALCULADO (não autoriza nada por si só)
     blocks: tuple[Block, ...]
     checks: tuple[Check, ...]
     params: dict[str, str]
     evaluated_at: str
+    contract: dict[str, str]  # especificação usada (inclui se é homologada)
+
+    @property
+    def status(self) -> str:
+        """Resultado da decisão de risco (não é execução)."""
+        return "PERMITIDA" if self.allowed else "BLOQUEADA"
+
+    @property
+    def executed(self) -> bool:
+        """Sempre False: o Risk Engine não executa nem envia ordens."""
+        return False
 
     @property
     def codes(self) -> tuple[str, ...]:
         return tuple(b.code for b in self.blocks)
 
     def to_dict(self) -> dict[str, Any]:
+        """Três etapas separadas: plano calculado → decisão de risco → execução (inexistente)."""
         return {
-            "allowed": self.allowed, "contracts": self.contracts,
-            "sizing": self.sizing.to_dict() if self.sizing else None,
-            "blocks": [{"code": b.code, "message": b.message, "detail": b.detail} for b in self.blocks],
+            "calculated_plan": self.sizing.to_dict() if self.sizing else None,  # só o cálculo; não autoriza nada
+            "risk_decision": {
+                "allowed": self.allowed, "status": self.status, "authorized_contracts": self.contracts,
+                "blocks": [{"code": b.code, "message": b.message, "detail": b.detail} for b in self.blocks],
+            },
+            "execution": {"executed": self.executed, "orders_sent": 0,
+                          "note": "O Risk Engine apenas permite ou bloqueia; não executa nem envia ordens."},
+            "contract": self.contract,
             "checks": [{"code": c.code, "passed": c.passed, "detail": c.detail} for c in self.checks],
             "params": self.params, "evaluated_at": self.evaluated_at,
         }
@@ -94,12 +111,16 @@ def evaluate(
         record("SINAL_NAO_CONFIRMADO", signal_status in OPERABLE_STATUSES,
                "Sinal não está confirmado (só BUY/SELL são operáveis).", {"status": signal_status})
 
-    # 3) regime
+    # 3) regime: quatro estados distintos e sempre registrados (só BLOQUEADO bloqueia)
+    configured = bool(params.blocked_regimes)
     if regime is None:
-        checks.append(Check("REGIME_PERMITIDO", True, {"regime": None, "nota": "regime não informado"}))
+        status = "NAO_INFORMADO"
+    elif not configured:
+        status = "SEM_LISTA_DE_BLOQUEIO"
     else:
-        record("REGIME_BLOQUEADO", regime not in params.blocked_regimes,
-               "Regime de mercado bloqueia novas entradas.", {"regime": regime})
+        status = "BLOQUEADO" if regime in params.blocked_regimes else "PERMITIDO"
+    record("REGIME_BLOQUEADO", status != "BLOQUEADO", "Regime de mercado bloqueia novas entradas.",
+           {"regime": regime, "estado": status, "lista_configurada": configured})
 
     # 4-6) limites do dia, drawdown e pós-stop
     daily = daily_loss_status(trades, now, params)
@@ -131,5 +152,5 @@ def evaluate(
 
     allowed = not blocks
     return Decision(allowed, sizing.contracts if allowed and sizing else 0, sizing, tuple(blocks), tuple(checks),
-                    params.snapshot(), now.isoformat())
+                    params.snapshot(), now.isoformat(), spec.snapshot())
 

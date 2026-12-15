@@ -17,6 +17,10 @@ Isolamento (`tests/test_risk_isolation.py`): `app/risk` não importa IA, rede, b
 motor quant, guardas nem backtest; nenhuma outra camada importa `app/risk` exceto `services/risk.py`.
 
 ## Parâmetros (todos configuráveis; padrões = demonstração, não valores de mercado)
+> **Os valores padrão são DEMONSTRATIVOS e não são recomendação.** Isso inclui o drawdown máximo de **6%** e o teto de
+> **5 contratos** (assim como capital, risco por operação, perda diária e janela pós-stop). Servem para exercitar o
+> sistema em ambiente simulado; capital, limites e tamanho de posição são decisão do operador.
+
 | Parâmetro | Variável | Padrão |
 |---|---|---|
 | Capital | `RISK_CAPITAL_BRL` | R$ 10.000 |
@@ -28,7 +32,9 @@ motor quant, guardas nem backtest; nenhuma outra camada importa `app/risk` excet
 | Regimes bloqueados | `RISK_BLOCKED_REGIMES` | nenhum |
 
 A especificação do contrato (R$/ponto, tick) é **entrada** do Risk Engine. O serviço usa as de demonstração do
-backtest (WIN R$ 0,20/pt, tick 5; WDO R$ 10/pt, tick 0,5): conferir com a B3/corretora antes de qualquer uso real.
+backtest (WIN R$ 0,20/pt, tick 5; WDO R$ 10/pt, tick 0,5). **São especificações de DEMONSTRAÇÃO, não homologadas para
+uso real** (`homologated=false`, estado `DEMONSTRACAO_NAO_HOMOLOGADA` em toda decisão): conferir com a B3/corretora
+antes de qualquer uso real.
 
 ## Dimensionamento (`size_position`)
 - distância até o stop **arredondada para cima** ao tick (nunca subestima o risco);
@@ -55,8 +61,17 @@ Todas as verificações rodam sempre; cada uma vira um `Check` e cada falha um `
 | `TAMANHO_ZERO` | 1 contrato já excede o orçamento (omitido quando o circuit breaker já explica) |
 | `TAMANHO_EXCEDIDO` | quantidade solicitada fora de 1..contratos permitidos |
 
-`Decision.to_dict()` serializa tudo (parâmetros usados, verificações, motivos, dimensionamento) para auditoria.
-Bloqueado ⇒ `contracts = 0`. O histórico de operações encerradas é **informado por quem chama** (o Diário é a etapa 8.2).
+`REGIME_BLOQUEADO` registra sempre o estado do regime: `SEM_LISTA_DE_BLOQUEIO` (nada configurado), `PERMITIDO`,
+`BLOQUEADO` (único que bloqueia) ou `NAO_INFORMADO` (registrado à parte; não bloqueia).
+
+## Plano calculado × decisão de risco × execução
+`Decision.to_dict()` mantém as três etapas separadas, para nunca confundir cálculo com autorização ou com ordem:
+- `calculated_plan`: só o dimensionamento (contratos calculados, risco, R/R); **não autoriza nada**;
+- `risk_decision`: `allowed`/`status` (`PERMITIDA`/`BLOQUEADA`), `authorized_contracts` e os `blocks` com motivos;
+- `execution`: sempre `executed: false`, `orders_sent: 0` (**execução inexistente** no projeto).
+
+Também traz o `contract` usado, os `params`, as `checks` e `evaluated_at` para auditoria.
+Bloqueado ⇒ `authorized_contracts = 0`. O histórico de operações encerradas é **informado por quem chama** (o Diário é a etapa 8.2).
 
 ## Fora do escopo desta subetapa
 Diário de Operações (8.2), telas (8.3), endpoints HTTP, persistência de decisões e qualquer integração com corretora.

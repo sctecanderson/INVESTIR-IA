@@ -62,8 +62,9 @@ def _identifiers(path: Path) -> set[str]:
 def test_risk_has_no_order_network_or_write_surface() -> None:
     words = ("order_send", "place_order", "send_order", "submit_order", "broker", "requests", "httpx", "urllib",
              "socket", "anthropic", "openai", "commit", "execute", "session", "connect")
+    allowed = {"executed"}  # única exceção: Decision.executed, constante False (testada em test_risk_gate.py)
     for f in RISK.rglob("*.py"):
-        for ident in _identifiers(f):
+        for ident in _identifiers(f) - allowed:
             low = ident.lower()
             assert not any(w in low for w in words), f"{f.name}: {ident}"
 
