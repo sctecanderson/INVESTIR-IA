@@ -7,10 +7,12 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     Numeric,
@@ -19,6 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -194,3 +197,85 @@ class AiRejectedOutput(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     content_json: Mapped[dict[str, Any]] = mapped_column(JSONB)  # explicação rejeitada, já saneada
     violations: Mapped[list[Any]] = mapped_column(JSONB)  # regra + trecho que disparou
+
+
+JOURNAL_EVENT_TYPES = ("REGISTRADA", "ABERTA", "ENCERRADA", "CANCELADA", "CORRIGIDA", "NOTA")
+
+
+class JournalTrade(Base):
+    """Cabeçalho IMUTÁVEL de uma operação do Diário (o plano no momento do registro).
+
+    UPDATE/DELETE são recusados pelo trigger `forbid_mutation`. O estado não é coluna: é projetado dos eventos.
+    """
+
+    __tablename__ = "journal_trades"
+    __table_args__ = (
+        UniqueConstraint("public_id", name="uq_journal_trades_public_id"),
+        UniqueConstraint("request_id", name="uq_journal_trades_request_id"),
+        CheckConstraint(_in("symbol", ("WIN", "WDO")), name="ck_journal_trade_symbol"),
+        CheckConstraint(_in("direction", ("COMPRA", "VENDA")), name="ck_journal_trade_direction"),
+        CheckConstraint("contracts BETWEEN 1 AND 10000", name="ck_journal_trade_contracts"),
+        CheckConstraint("mode = 'SIMULADO'", name="ck_journal_trade_mode"),
+        CheckConstraint("planned_entry IS NULL OR planned_entry > 0", name="ck_journal_trade_entry"),
+        CheckConstraint("planned_stop IS NULL OR planned_stop > 0", name="ck_journal_trade_stop"),
+        CheckConstraint("strategy_label IS NULL OR char_length(strategy_label) <= 500", name="ck_journal_trade_label"),
+        CheckConstraint("setup_note IS NULL OR char_length(setup_note) <= 500", name="ck_journal_trade_note"),
+        CheckConstraint("(request_id IS NULL) = (request_hash IS NULL)", name="ck_journal_trade_request_pair"),
+        Index("ix_journal_trades_symbol", "symbol"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    public_id: Mapped[str] = mapped_column(
+        String(32), Computed("'DIA-' || symbol || '-' || lpad(id::text, 5, '0')", persisted=True)
+    )
+    symbol: Mapped[str] = mapped_column(String(8))
+    direction: Mapped[str] = mapped_column(String(8))
+    contracts: Mapped[int] = mapped_column(Integer)
+    planned_entry: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)
+    planned_stop: Mapped[Decimal | None] = mapped_column(Numeric(14, 4), nullable=True)
+    planned_targets: Mapped[list[str]] = mapped_column(JSONB)  # Decimais como texto
+    signal_public_id: Mapped[str | None] = mapped_column(ForeignKey("signals.public_id"), nullable=True)
+    diverges_from_signal: Mapped[bool] = mapped_column(Boolean)
+    strategy_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    setup_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB)  # snapshot do contrato (demonstração não homologada)
+    costs: Mapped[dict[str, Any]] = mapped_column(JSONB)  # snapshot dos custos usados
+    mode: Mapped[str] = mapped_column(String(12), server_default="SIMULADO")
+    request_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    request_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+
+
+class JournalEvent(Base):
+    """Evento append-only. Correção = novo evento CORRIGIDA apontando o original, que permanece intacto."""
+
+    __tablename__ = "journal_events"
+    __table_args__ = (
+        UniqueConstraint("trade_id", "id", name="uq_journal_events_trade_id_id"),
+        ForeignKeyConstraint(
+            ["trade_id", "corrects_event_id"],
+            ["journal_events.trade_id", "journal_events.id"],
+            name="fk_journal_event_corrects_same_trade",
+        ),
+        CheckConstraint(_in("type", JOURNAL_EVENT_TYPES), name="ck_journal_event_type"),
+        CheckConstraint("(type = 'CORRIGIDA') = (corrects_event_id IS NOT NULL)", name="ck_journal_event_corrects"),
+        CheckConstraint("reason IS NULL OR char_length(reason) <= 500", name="ck_journal_event_reason"),
+        CheckConstraint("(request_id IS NULL) = (request_hash IS NULL)", name="ck_journal_event_request_pair"),
+        Index("ix_journal_events_trade", "trade_id", "id"),
+        Index("uq_journal_event_request", "trade_id", "request_id", unique=True,
+              postgresql_where=text("request_id IS NOT NULL")),
+        Index("uq_journal_one_registered", "trade_id", unique=True, postgresql_where=text("type = 'REGISTRADA'")),
+        Index("uq_journal_one_opened", "trade_id", unique=True, postgresql_where=text("type = 'ABERTA'")),
+        Index("uq_journal_one_terminal", "trade_id", unique=True,
+              postgresql_where=text("type IN ('ENCERRADA', 'CANCELADA')")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trade_id: Mapped[int] = mapped_column(ForeignKey("journal_trades.id"))
+    type: Mapped[str] = mapped_column(String(12))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # horário INFORMADO
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("clock_timestamp()"))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    corrects_event_id: Mapped[int | None] = mapped_column(nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    request_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    result_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)  # resultado no momento

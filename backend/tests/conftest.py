@@ -39,7 +39,7 @@ def _no_external_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = "ai_rejected_outputs, ai_analyses, signal_state_changes, signal_blocks, signals, data_snapshots"
+TABLES = "journal_events, journal_trades, ai_rejected_outputs, ai_analyses, signal_state_changes, signal_blocks, signals, data_snapshots"
 
 
 def _alembic(url: str) -> Config:

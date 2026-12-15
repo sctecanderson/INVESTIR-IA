@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 
 
 def _opt_float(name: str) -> float | None:
@@ -14,6 +15,17 @@ def _opt_float(name: str) -> float | None:
 def _bool(name: str, default: bool) -> bool:
     raw = os.environ.get(name)
     return default if raw is None else raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _dec(name: str, default: str = "0") -> Decimal:
+    raw = os.environ.get(name, default).strip() or default
+    try:
+        d = Decimal(raw)
+    except InvalidOperation as exc:
+        raise RuntimeError(f"{name} deve ser um número") from exc
+    if not d.is_finite() or d < 0:
+        raise RuntimeError(f"{name} deve ser um número finito não negativo")
+    return d
 
 
 def _effort() -> str:
@@ -72,6 +84,12 @@ class Settings:
     risk_max_contracts: int = 5
     risk_max_drawdown_pct: float = 6.0
     risk_blocked_regimes: tuple[str, ...] = ()
+    # Diário de Operações (etapa 8.2): custos PARÂMETRO (padrão 0: nenhum valor de mercado embutido)
+    journal_fee_per_contract_per_side: Decimal = Decimal(0)
+    journal_spread_points: Decimal = Decimal(0)
+    journal_slippage_ticks: Decimal = Decimal(0)
+    journal_timezone: str = "America/Sao_Paulo"
+    journal_min_sample: int = 30
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -115,4 +133,9 @@ class Settings:
             risk_blocked_regimes=tuple(
                 r.strip() for r in os.environ.get("RISK_BLOCKED_REGIMES", "").split(",") if r.strip()
             ),
+            journal_fee_per_contract_per_side=_dec("JOURNAL_FEE_PER_CONTRACT_PER_SIDE"),
+            journal_spread_points=_dec("JOURNAL_SPREAD_POINTS"),
+            journal_slippage_ticks=_dec("JOURNAL_SLIPPAGE_TICKS"),
+            journal_timezone=os.environ.get("JOURNAL_TIMEZONE", "America/Sao_Paulo"),
+            journal_min_sample=int(os.environ.get("JOURNAL_MIN_SAMPLE", "30")),
         )
