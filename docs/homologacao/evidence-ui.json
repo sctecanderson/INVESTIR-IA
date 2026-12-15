@@ -1,0 +1,717 @@
+{
+  "steps": [
+    "E: estados vazios (painel e estatísticas) exibidos, sem indicadores inventados",
+    "A: WIN compra criada, aberta e encerrada via UI: {\"entrada\":\"128.00015/12, 16:40\",\"saida\":\"128.15015/12, 16:40\",\"motivoSaida\":\"MANUAL\",\"pontos\":\"+150\",\"bruto\":\"R$ +60,00\",\"custos\":\"R$ 6,40\",\"liquido\":\"R$ +53,60\",\"r\":\"+1,34\",\"estado\":\"ENCERRADA\"}",
+    "B: WDO venda criada, aberta e encerrada via UI: {\"entrada\":\"5.000,515/12, 16:40\",\"saida\":\"5.01015/12, 16:40\",\"motivoSaida\":\"STOP\",\"pontos\":\"-9,5\",\"bruto\":\"R$ -285,00\",\"custos\":\"R$ 63,00\",\"liquido\":\"R$ -348,00\",\"r\":\"-1,22\",\"estado\":\"ENCERRADA\"}",
+    "C: nota e correção aplicadas via UI: {\"entrada\":\"128.00015/12, 16:40\",\"saida\":\"128.14015/12, 16:40\",\"motivoSaida\":\"ALVO\",\"pontos\":\"+140\",\"bruto\":\"R$ +56,00\",\"custos\":\"R$ 6,40\",\"liquido\":\"R$ +49,60\",\"r\":\"+1,24\",\"estado\":\"ENCERRADA\"}",
+    "C2: correção da abertura de B: {\"entrada\":\"5.00015/12, 16:40\",\"saida\":\"5.01015/12, 16:40\",\"motivoSaida\":\"STOP\",\"pontos\":\"-10\",\"bruto\":\"R$ -300,00\",\"custos\":\"R$ 63,00\",\"liquido\":\"R$ -363,00\",\"r\":\"-1,21\",\"estado\":\"ENCERRADA\"}",
+    "D: conflito 409 — eventos=REGISTRADA,ABERTA,CANCELADA botões=Anotar"
+  ],
+  "ui": {
+    "vazio-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    },
+    "painel-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    },
+    "historico-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    },
+    "estatisticas-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    },
+    "semana-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    },
+    "detalhe-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    },
+    "registro-mobile": {
+      "sw": 390,
+      "iw": 390,
+      "inner": 0
+    }
+  },
+  "notes": [],
+  "A": {
+    "ui": {
+      "entrada": "128.00015/12, 16:40",
+      "saida": "128.15015/12, 16:40",
+      "motivoSaida": "MANUAL",
+      "pontos": "+150",
+      "bruto": "R$ +60,00",
+      "custos": "R$ 6,40",
+      "liquido": "R$ +53,60",
+      "r": "+1,34",
+      "estado": "ENCERRADA"
+    }
+  },
+  "B": {
+    "ui": {
+      "entrada": "5.000,515/12, 16:40",
+      "saida": "5.01015/12, 16:40",
+      "motivoSaida": "STOP",
+      "pontos": "-9,5",
+      "bruto": "R$ -285,00",
+      "custos": "R$ 63,00",
+      "liquido": "R$ -348,00",
+      "r": "-1,22",
+      "estado": "ENCERRADA"
+    }
+  },
+  "C": {
+    "before": {
+      "header": {
+        "publicId": "DIA-WIN-00001",
+        "symbol": "WIN",
+        "direction": "COMPRA",
+        "contracts": 2,
+        "plannedEntry": "128000",
+        "plannedStop": "127900",
+        "plannedTargets": [
+          "128200"
+        ],
+        "signalId": null,
+        "divergesFromSignal": false,
+        "strategyLabel": "Homolog A",
+        "setupNote": null,
+        "contract": {
+          "symbol": "WIN",
+          "pointValue": "0.2",
+          "tick": "5.0",
+          "homologated": false,
+          "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+        },
+        "costs": {
+          "feePerContractPerSide": "0.50",
+          "spreadPoints": "1",
+          "slippageTicks": "1"
+        },
+        "mode": "SIMULADO"
+      },
+      "state": "ENCERRADA",
+      "allowedEvents": [
+        "NOTA",
+        "CORRIGIDA"
+      ],
+      "entryPrice": "128000",
+      "entryAt": "2026-12-15T19:40:19Z",
+      "exitPrice": "128150",
+      "exitAt": "2026-12-15T19:40:20Z",
+      "exitReason": "MANUAL",
+      "result": {
+        "gross": "60.00",
+        "fees": "2.00",
+        "executionCost": "4.40",
+        "costsTotal": "6.40",
+        "net": "53.60",
+        "grossPoints": "150",
+        "initialRisk": "40.00",
+        "rMultiple": "1.34",
+        "calcVersion": "1"
+      },
+      "warnings": [],
+      "corrections": 0,
+      "notes": [],
+      "closeReason": null,
+      "inPnl": true,
+      "registeredAt": "2026-12-15T19:40:18.149241Z",
+      "lastEventAt": "2026-12-15T19:40:20Z",
+      "events": [
+        {
+          "id": 1,
+          "type": "REGISTRADA",
+          "occurredAt": "2026-12-15T19:40:18.149241Z",
+          "recordedAt": "2026-12-15T19:40:18.153477Z",
+          "payload": {},
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 2,
+          "type": "ABERTA",
+          "occurredAt": "2026-12-15T19:40:19Z",
+          "recordedAt": "2026-12-15T19:40:19.520441Z",
+          "payload": {
+            "entryPrice": "128000"
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 3,
+          "type": "ENCERRADA",
+          "occurredAt": "2026-12-15T19:40:20Z",
+          "recordedAt": "2026-12-15T19:40:20.836411Z",
+          "payload": {
+            "exitPrice": "128150",
+            "exitReason": "MANUAL"
+          },
+          "corrects": null,
+          "reason": null
+        }
+      ]
+    },
+    "ui": {
+      "entrada": "128.00015/12, 16:40",
+      "saida": "128.14015/12, 16:40",
+      "motivoSaida": "ALVO",
+      "pontos": "+140",
+      "bruto": "R$ +56,00",
+      "custos": "R$ 6,40",
+      "liquido": "R$ +49,60",
+      "r": "+1,24",
+      "estado": "ENCERRADA"
+    },
+    "after": {
+      "header": {
+        "publicId": "DIA-WIN-00001",
+        "symbol": "WIN",
+        "direction": "COMPRA",
+        "contracts": 2,
+        "plannedEntry": "128000",
+        "plannedStop": "127900",
+        "plannedTargets": [
+          "128200"
+        ],
+        "signalId": null,
+        "divergesFromSignal": false,
+        "strategyLabel": "Homolog A",
+        "setupNote": null,
+        "contract": {
+          "symbol": "WIN",
+          "pointValue": "0.2",
+          "tick": "5.0",
+          "homologated": false,
+          "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+        },
+        "costs": {
+          "feePerContractPerSide": "0.50",
+          "spreadPoints": "1",
+          "slippageTicks": "1"
+        },
+        "mode": "SIMULADO"
+      },
+      "state": "ENCERRADA",
+      "allowedEvents": [
+        "NOTA",
+        "CORRIGIDA"
+      ],
+      "entryPrice": "128000",
+      "entryAt": "2026-12-15T19:40:19Z",
+      "exitPrice": "128140",
+      "exitAt": "2026-12-15T19:40:20Z",
+      "exitReason": "ALVO",
+      "result": {
+        "gross": "56.00",
+        "fees": "2.00",
+        "executionCost": "4.40",
+        "costsTotal": "6.40",
+        "net": "49.60",
+        "grossPoints": "140",
+        "initialRisk": "40.00",
+        "rMultiple": "1.24",
+        "calcVersion": "1"
+      },
+      "warnings": [],
+      "corrections": 1,
+      "notes": [
+        "Saída antecipada por receio de reversão."
+      ],
+      "closeReason": null,
+      "inPnl": true,
+      "registeredAt": "2026-12-15T19:40:18.149241Z",
+      "lastEventAt": "2026-12-15T19:40:26.680474Z",
+      "events": [
+        {
+          "id": 1,
+          "type": "REGISTRADA",
+          "occurredAt": "2026-12-15T19:40:18.149241Z",
+          "recordedAt": "2026-12-15T19:40:18.153477Z",
+          "payload": {},
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 2,
+          "type": "ABERTA",
+          "occurredAt": "2026-12-15T19:40:19Z",
+          "recordedAt": "2026-12-15T19:40:19.520441Z",
+          "payload": {
+            "entryPrice": "128000"
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 3,
+          "type": "ENCERRADA",
+          "occurredAt": "2026-12-15T19:40:20Z",
+          "recordedAt": "2026-12-15T19:40:20.836411Z",
+          "payload": {
+            "exitPrice": "128150",
+            "exitReason": "MANUAL"
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 7,
+          "type": "NOTA",
+          "occurredAt": "2026-12-15T19:40:26.548633Z",
+          "recordedAt": "2026-12-15T19:40:26.550514Z",
+          "payload": {
+            "text": "Saída antecipada por receio de reversão."
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 8,
+          "type": "CORRIGIDA",
+          "occurredAt": "2026-12-15T19:40:26.680474Z",
+          "recordedAt": "2026-12-15T19:40:26.682058Z",
+          "payload": {
+            "exitPrice": "128140",
+            "exitReason": "ALVO"
+          },
+          "corrects": 3,
+          "reason": "Preço de saída digitado errado (128150 em vez de 128140)."
+        }
+      ]
+    }
+  },
+  "C2": {
+    "before": {
+      "header": {
+        "publicId": "DIA-WDO-00002",
+        "symbol": "WDO",
+        "direction": "VENDA",
+        "contracts": 3,
+        "plannedEntry": "5000.5",
+        "plannedStop": "5010",
+        "plannedTargets": [
+          "4990"
+        ],
+        "signalId": null,
+        "divergesFromSignal": false,
+        "strategyLabel": "Homolog B",
+        "setupNote": null,
+        "contract": {
+          "symbol": "WDO",
+          "pointValue": "10.0",
+          "tick": "0.5",
+          "homologated": false,
+          "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+        },
+        "costs": {
+          "feePerContractPerSide": "0.50",
+          "spreadPoints": "1",
+          "slippageTicks": "1"
+        },
+        "mode": "SIMULADO"
+      },
+      "state": "ENCERRADA",
+      "allowedEvents": [
+        "NOTA",
+        "CORRIGIDA"
+      ],
+      "entryPrice": "5000.5",
+      "entryAt": "2026-12-15T19:40:23Z",
+      "exitPrice": "5010",
+      "exitAt": "2026-12-15T19:40:24Z",
+      "exitReason": "STOP",
+      "result": {
+        "gross": "-285.00",
+        "fees": "3.00",
+        "executionCost": "60.00",
+        "costsTotal": "63.00",
+        "net": "-348.00",
+        "grossPoints": "-9.5",
+        "initialRisk": "285.00",
+        "rMultiple": "-1.22",
+        "calcVersion": "1"
+      },
+      "warnings": [],
+      "corrections": 0,
+      "notes": [],
+      "closeReason": null,
+      "inPnl": true,
+      "registeredAt": "2026-12-15T19:40:22.244657Z",
+      "lastEventAt": "2026-12-15T19:40:24Z",
+      "events": [
+        {
+          "id": 4,
+          "type": "REGISTRADA",
+          "occurredAt": "2026-12-15T19:40:22.244657Z",
+          "recordedAt": "2026-12-15T19:40:22.246955Z",
+          "payload": {},
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 5,
+          "type": "ABERTA",
+          "occurredAt": "2026-12-15T19:40:23Z",
+          "recordedAt": "2026-12-15T19:40:23.546111Z",
+          "payload": {
+            "entryPrice": "5000.5"
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 6,
+          "type": "ENCERRADA",
+          "occurredAt": "2026-12-15T19:40:24Z",
+          "recordedAt": "2026-12-15T19:40:24.814572Z",
+          "payload": {
+            "exitPrice": "5010",
+            "exitReason": "STOP"
+          },
+          "corrects": null,
+          "reason": null
+        }
+      ]
+    },
+    "ui": {
+      "entrada": "5.00015/12, 16:40",
+      "saida": "5.01015/12, 16:40",
+      "motivoSaida": "STOP",
+      "pontos": "-10",
+      "bruto": "R$ -300,00",
+      "custos": "R$ 63,00",
+      "liquido": "R$ -363,00",
+      "r": "-1,21",
+      "estado": "ENCERRADA"
+    },
+    "after": {
+      "header": {
+        "publicId": "DIA-WDO-00002",
+        "symbol": "WDO",
+        "direction": "VENDA",
+        "contracts": 3,
+        "plannedEntry": "5000.5",
+        "plannedStop": "5010",
+        "plannedTargets": [
+          "4990"
+        ],
+        "signalId": null,
+        "divergesFromSignal": false,
+        "strategyLabel": "Homolog B",
+        "setupNote": null,
+        "contract": {
+          "symbol": "WDO",
+          "pointValue": "10.0",
+          "tick": "0.5",
+          "homologated": false,
+          "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+        },
+        "costs": {
+          "feePerContractPerSide": "0.50",
+          "spreadPoints": "1",
+          "slippageTicks": "1"
+        },
+        "mode": "SIMULADO"
+      },
+      "state": "ENCERRADA",
+      "allowedEvents": [
+        "NOTA",
+        "CORRIGIDA"
+      ],
+      "entryPrice": "5000",
+      "entryAt": "2026-12-15T19:40:23Z",
+      "exitPrice": "5010",
+      "exitAt": "2026-12-15T19:40:24Z",
+      "exitReason": "STOP",
+      "result": {
+        "gross": "-300.00",
+        "fees": "3.00",
+        "executionCost": "60.00",
+        "costsTotal": "63.00",
+        "net": "-363.00",
+        "grossPoints": "-10",
+        "initialRisk": "300.00",
+        "rMultiple": "-1.21",
+        "calcVersion": "1"
+      },
+      "warnings": [],
+      "corrections": 1,
+      "notes": [],
+      "closeReason": null,
+      "inPnl": true,
+      "registeredAt": "2026-12-15T19:40:22.244657Z",
+      "lastEventAt": "2026-12-15T19:40:28.161386Z",
+      "events": [
+        {
+          "id": 4,
+          "type": "REGISTRADA",
+          "occurredAt": "2026-12-15T19:40:22.244657Z",
+          "recordedAt": "2026-12-15T19:40:22.246955Z",
+          "payload": {},
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 5,
+          "type": "ABERTA",
+          "occurredAt": "2026-12-15T19:40:23Z",
+          "recordedAt": "2026-12-15T19:40:23.546111Z",
+          "payload": {
+            "entryPrice": "5000.5"
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 6,
+          "type": "ENCERRADA",
+          "occurredAt": "2026-12-15T19:40:24Z",
+          "recordedAt": "2026-12-15T19:40:24.814572Z",
+          "payload": {
+            "exitPrice": "5010",
+            "exitReason": "STOP"
+          },
+          "corrects": null,
+          "reason": null
+        },
+        {
+          "id": 9,
+          "type": "CORRIGIDA",
+          "occurredAt": "2026-12-15T19:40:28.161386Z",
+          "recordedAt": "2026-12-15T19:40:28.163034Z",
+          "payload": {
+            "entryPrice": "5000"
+          },
+          "corrects": 5,
+          "reason": "Preço de entrada digitado errado (5000,5 em vez de 5000)."
+        }
+      ]
+    }
+  },
+  "D": {
+    "conflict": {
+      "op": {
+        "header": {
+          "publicId": "DIA-WIN-00003",
+          "symbol": "WIN",
+          "direction": "VENDA",
+          "contracts": 1,
+          "plannedEntry": "128500",
+          "plannedStop": "128600",
+          "plannedTargets": [],
+          "signalId": null,
+          "divergesFromSignal": false,
+          "strategyLabel": "Homolog D",
+          "setupNote": null,
+          "contract": {
+            "symbol": "WIN",
+            "pointValue": "0.2",
+            "tick": "5.0",
+            "homologated": false,
+            "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+          },
+          "costs": {
+            "feePerContractPerSide": "0.50",
+            "spreadPoints": "1",
+            "slippageTicks": "1"
+          },
+          "mode": "SIMULADO"
+        },
+        "state": "ANULADA",
+        "allowedEvents": [
+          "NOTA"
+        ],
+        "entryPrice": "128500",
+        "entryAt": "2026-12-15T19:40:30Z",
+        "exitPrice": null,
+        "exitAt": null,
+        "exitReason": null,
+        "result": null,
+        "warnings": [],
+        "corrections": 0,
+        "notes": [],
+        "closeReason": "Lançamento indevido (homologação).",
+        "inPnl": false,
+        "registeredAt": "2026-12-15T19:40:29.531422Z",
+        "lastEventAt": "2026-12-15T19:40:31.261728Z",
+        "events": [
+          {
+            "id": 10,
+            "type": "REGISTRADA",
+            "occurredAt": "2026-12-15T19:40:29.531422Z",
+            "recordedAt": "2026-12-15T19:40:29.535163Z",
+            "payload": {},
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 11,
+            "type": "ABERTA",
+            "occurredAt": "2026-12-15T19:40:30Z",
+            "recordedAt": "2026-12-15T19:40:30.829036Z",
+            "payload": {
+              "entryPrice": "128500"
+            },
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 12,
+            "type": "CANCELADA",
+            "occurredAt": "2026-12-15T19:40:31.261728Z",
+            "recordedAt": "2026-12-15T19:40:31.263327Z",
+            "payload": {},
+            "corrects": null,
+            "reason": "Lançamento indevido (homologação)."
+          }
+        ]
+      },
+      "buttons": [
+        "Anotar"
+      ]
+    }
+  },
+  "E": {
+    "filtroWDO": 1,
+    "stats": {
+      "stats": {
+        "n": 2,
+        "wins": 1,
+        "losses": 1,
+        "breakeven": 0,
+        "hitRate": "0.5000",
+        "avgWin": "49.60",
+        "avgLoss": "363.00",
+        "payoff": "0.14",
+        "expectancy": "-156.70",
+        "profitFactor": "0.14",
+        "grossTotal": "-244.00",
+        "costsTotal": "69.40",
+        "netTotal": "-313.40",
+        "maxDrawdown": "363.00",
+        "maxConsecutiveLosses": 1,
+        "avgR": "0.02",
+        "rCount": 2,
+        "distribution": {
+          "min": "-363.00",
+          "p25": "-259.85",
+          "median": "-156.70",
+          "p75": "-53.55",
+          "max": "49.60"
+        },
+        "smallSample": true,
+        "minSample": 30,
+        "open": 0,
+        "planned": 0,
+        "cancelled": 0,
+        "annulled": 1,
+        "corrected": 2,
+        "disclaimer": "Frequência e expectativa observadas na amostra de operações simuladas; não são probabilidade de lucro nem previsão de resultado."
+      },
+      "breakdown": {
+        "WDO": {
+          "n": 1,
+          "wins": 0,
+          "losses": 1,
+          "breakeven": 0,
+          "hitRate": "0.0000",
+          "avgWin": null,
+          "avgLoss": "363.00",
+          "payoff": null,
+          "expectancy": "-363.00",
+          "profitFactor": "0.00",
+          "grossTotal": "-300.00",
+          "costsTotal": "63.00",
+          "netTotal": "-363.00",
+          "maxDrawdown": "363.00",
+          "maxConsecutiveLosses": 1,
+          "avgR": "-1.21",
+          "rCount": 1,
+          "distribution": {
+            "min": "-363.00",
+            "p25": "-363.00",
+            "median": "-363.00",
+            "p75": "-363.00",
+            "max": "-363.00"
+          },
+          "smallSample": true,
+          "minSample": 30,
+          "open": 0,
+          "planned": 0,
+          "cancelled": 0,
+          "annulled": 0,
+          "corrected": 1,
+          "disclaimer": "Frequência e expectativa observadas na amostra de operações simuladas; não são probabilidade de lucro nem previsão de resultado."
+        },
+        "WIN": {
+          "n": 1,
+          "wins": 1,
+          "losses": 0,
+          "breakeven": 0,
+          "hitRate": "1.0000",
+          "avgWin": "49.60",
+          "avgLoss": null,
+          "payoff": null,
+          "expectancy": "49.60",
+          "profitFactor": null,
+          "grossTotal": "56.00",
+          "costsTotal": "6.40",
+          "netTotal": "49.60",
+          "maxDrawdown": "0",
+          "maxConsecutiveLosses": 0,
+          "avgR": "1.24",
+          "rCount": 1,
+          "distribution": {
+            "min": "49.60",
+            "p25": "49.60",
+            "median": "49.60",
+            "p75": "49.60",
+            "max": "49.60"
+          },
+          "smallSample": true,
+          "minSample": 30,
+          "open": 0,
+          "planned": 0,
+          "cancelled": 0,
+          "annulled": 1,
+          "corrected": 1,
+          "disclaimer": "Frequência e expectativa observadas na amostra de operações simuladas; não são probabilidade de lucro nem previsão de resultado."
+        }
+      },
+      "groupBy": "symbol",
+      "filters": {
+        "symbol": null,
+        "direction": null,
+        "exitReason": null,
+        "strategy": null,
+        "start": null,
+        "end": null,
+        "asOf": null
+      },
+      "mode": "SIMULADO"
+    },
+    "noEditDelete": true
+  },
+  "consoleErrors": [
+    "desktop: Failed to load resource: the server responded with a status of 409 (Conflict)",
+    "desktop: Failed to load resource: net::ERR_FAILED",
+    "desktop: Failed to load resource: net::ERR_FAILED",
+    "desktop: Failed to load resource: net::ERR_FAILED",
+    "desktop: Failed to load resource: net::ERR_FAILED",
+    "desktop: Failed to load resource: net::ERR_FAILED",
+    "desktop: Failed to load resource: net::ERR_FAILED"
+  ]
+}

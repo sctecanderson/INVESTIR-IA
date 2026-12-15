@@ -1,0 +1,434 @@
+{
+  "results": [
+    {
+      "check": "DIA-WIN-00001: bruto/custos/líquido/R da API = cálculo independente",
+      "ok": true,
+      "detail": "líquido 49.60 vs 49.60"
+    },
+    {
+      "check": "DIA-WDO-00002: bruto/custos/líquido/R da API = cálculo independente",
+      "ok": true,
+      "detail": "líquido -363.00 vs -363.00"
+    },
+    {
+      "check": "C: eventos originais preservados byte a byte após nota+correção",
+      "ok": true,
+      "detail": "3 → 5 eventos"
+    },
+    {
+      "check": "C: CORRIGIDA aponta para o evento ENCERRADA original e tem motivo",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C: projeção — estado segue ENCERRADA, preço efetivo 128140, corrections=1, 1 nota",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C: nota e correção não alteram o cabeçalho",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "D: criação repetida com a mesma chave → 201 e depois 200 + Idempotent-Replayed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "D: mesma operação devolvida e sem duplicação (total +1)",
+      "ok": true,
+      "detail": "3 → 4"
+    },
+    {
+      "check": "D: mesma chave com conteúdo diferente → 409 IDEMPOTENCY_CONFLICT",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "D: nota repetida com a mesma chave grava 1 único evento NOTA",
+      "ok": true,
+      "detail": "eventos: ['REGISTRADA', 'NOTA']"
+    },
+    {
+      "check": "D: 10 encerramentos simultâneos (chaves diferentes) → exatamente 1 vence",
+      "ok": true,
+      "detail": "códigos [201, 409, 409, 409, 409, 409, 409, 409, 409, 409]; eventos ['REGISTRADA', 'ABERTA', 'ENCERRADA']"
+    },
+    {
+      "check": "D: 10 envios simultâneos com a MESMA chave → 1 evento (1×201, 9×200 repetidos)",
+      "ok": true,
+      "detail": "códigos [200, 200, 200, 200, 200, 200, 200, 200, 200, 201]"
+    },
+    {
+      "check": "append-only: UPDATE journal_events é recusado pelo banco",
+      "ok": true,
+      "detail": "ERROR:  tabela journal_events é append-only"
+    },
+    {
+      "check": "append-only: DELETE journal_events é recusado pelo banco",
+      "ok": true,
+      "detail": "ERROR:  tabela journal_events é append-only"
+    },
+    {
+      "check": "append-only: UPDATE journal_trades é recusado pelo banco",
+      "ok": true,
+      "detail": "ERROR:  tabela journal_trades é append-only"
+    },
+    {
+      "check": "append-only: DELETE journal_trades é recusado pelo banco",
+      "ok": true,
+      "detail": "ERROR:  tabela journal_trades é append-only"
+    },
+    {
+      "check": "append-only: TRUNCATE journal_events é recusado pelo banco",
+      "ok": true,
+      "detail": "ERROR:  tabela journal_events é append-only (TRUNCATE bloqueado)"
+    },
+    {
+      "check": "append-only: contagens inalteradas após as tentativas",
+      "ok": true,
+      "detail": "20/6 → 20/6"
+    },
+    {
+      "check": "stats: netTotal = soma dos líquidos das ENCERRADAS (independente)",
+      "ok": true,
+      "detail": "-245.40 (n=4)"
+    },
+    {
+      "check": "stats: ANULADA/CANCELADA/PLANEJADA/ABERTA fora do P&L",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "erro HTTP: PUT em operação → 405",
+      "ok": true,
+      "detail": "status 405"
+    },
+    {
+      "check": "erro HTTP: DELETE em operação → 405",
+      "ok": true,
+      "detail": "status 405"
+    },
+    {
+      "check": "erro HTTP: preço com 5 casas → 422",
+      "ok": true,
+      "detail": "status 422"
+    },
+    {
+      "check": "erro HTTP: operação inexistente → 404",
+      "ok": true,
+      "detail": "status 404"
+    }
+  ],
+  "evidence": {
+    "ops": {
+      "DIA-WIN-00001": {
+        "header": {
+          "publicId": "DIA-WIN-00001",
+          "symbol": "WIN",
+          "direction": "COMPRA",
+          "contracts": 2,
+          "plannedEntry": "128000",
+          "plannedStop": "127900",
+          "plannedTargets": [
+            "128200"
+          ],
+          "signalId": null,
+          "divergesFromSignal": false,
+          "strategyLabel": "Homolog A",
+          "setupNote": null,
+          "contract": {
+            "symbol": "WIN",
+            "pointValue": "0.2",
+            "tick": "5.0",
+            "homologated": false,
+            "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+          },
+          "costs": {
+            "feePerContractPerSide": "0.50",
+            "spreadPoints": "1",
+            "slippageTicks": "1"
+          },
+          "mode": "SIMULADO"
+        },
+        "state": "ENCERRADA",
+        "allowedEvents": [
+          "NOTA",
+          "CORRIGIDA"
+        ],
+        "entryPrice": "128000",
+        "entryAt": "2026-12-15T19:40:19Z",
+        "exitPrice": "128140",
+        "exitAt": "2026-12-15T19:40:20Z",
+        "exitReason": "ALVO",
+        "result": {
+          "gross": "56.00",
+          "fees": "2.00",
+          "executionCost": "4.40",
+          "costsTotal": "6.40",
+          "net": "49.60",
+          "grossPoints": "140",
+          "initialRisk": "40.00",
+          "rMultiple": "1.24",
+          "calcVersion": "1"
+        },
+        "warnings": [],
+        "corrections": 1,
+        "notes": [
+          "Saída antecipada por receio de reversão."
+        ],
+        "closeReason": null,
+        "inPnl": true,
+        "registeredAt": "2026-12-15T19:40:18.149241Z",
+        "lastEventAt": "2026-12-15T19:40:26.680474Z",
+        "events": [
+          {
+            "id": 1,
+            "type": "REGISTRADA",
+            "occurredAt": "2026-12-15T19:40:18.149241Z",
+            "recordedAt": "2026-12-15T19:40:18.153477Z",
+            "payload": {},
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 2,
+            "type": "ABERTA",
+            "occurredAt": "2026-12-15T19:40:19Z",
+            "recordedAt": "2026-12-15T19:40:19.520441Z",
+            "payload": {
+              "entryPrice": "128000"
+            },
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 3,
+            "type": "ENCERRADA",
+            "occurredAt": "2026-12-15T19:40:20Z",
+            "recordedAt": "2026-12-15T19:40:20.836411Z",
+            "payload": {
+              "exitPrice": "128150",
+              "exitReason": "MANUAL"
+            },
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 7,
+            "type": "NOTA",
+            "occurredAt": "2026-12-15T19:40:26.548633Z",
+            "recordedAt": "2026-12-15T19:40:26.550514Z",
+            "payload": {
+              "text": "Saída antecipada por receio de reversão."
+            },
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 8,
+            "type": "CORRIGIDA",
+            "occurredAt": "2026-12-15T19:40:26.680474Z",
+            "recordedAt": "2026-12-15T19:40:26.682058Z",
+            "payload": {
+              "exitPrice": "128140",
+              "exitReason": "ALVO"
+            },
+            "corrects": 3,
+            "reason": "Preço de saída digitado errado (128150 em vez de 128140)."
+          }
+        ]
+      },
+      "DIA-WDO-00002": {
+        "header": {
+          "publicId": "DIA-WDO-00002",
+          "symbol": "WDO",
+          "direction": "VENDA",
+          "contracts": 3,
+          "plannedEntry": "5000.5",
+          "plannedStop": "5010",
+          "plannedTargets": [
+            "4990"
+          ],
+          "signalId": null,
+          "divergesFromSignal": false,
+          "strategyLabel": "Homolog B",
+          "setupNote": null,
+          "contract": {
+            "symbol": "WDO",
+            "pointValue": "10.0",
+            "tick": "0.5",
+            "homologated": false,
+            "status": "DEMONSTRACAO_NAO_HOMOLOGADA"
+          },
+          "costs": {
+            "feePerContractPerSide": "0.50",
+            "spreadPoints": "1",
+            "slippageTicks": "1"
+          },
+          "mode": "SIMULADO"
+        },
+        "state": "ENCERRADA",
+        "allowedEvents": [
+          "NOTA",
+          "CORRIGIDA"
+        ],
+        "entryPrice": "5000",
+        "entryAt": "2026-12-15T19:40:23Z",
+        "exitPrice": "5010",
+        "exitAt": "2026-12-15T19:40:24Z",
+        "exitReason": "STOP",
+        "result": {
+          "gross": "-300.00",
+          "fees": "3.00",
+          "executionCost": "60.00",
+          "costsTotal": "63.00",
+          "net": "-363.00",
+          "grossPoints": "-10",
+          "initialRisk": "300.00",
+          "rMultiple": "-1.21",
+          "calcVersion": "1"
+        },
+        "warnings": [],
+        "corrections": 1,
+        "notes": [],
+        "closeReason": null,
+        "inPnl": true,
+        "registeredAt": "2026-12-15T19:40:22.244657Z",
+        "lastEventAt": "2026-12-15T19:40:28.161386Z",
+        "events": [
+          {
+            "id": 4,
+            "type": "REGISTRADA",
+            "occurredAt": "2026-12-15T19:40:22.244657Z",
+            "recordedAt": "2026-12-15T19:40:22.246955Z",
+            "payload": {},
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 5,
+            "type": "ABERTA",
+            "occurredAt": "2026-12-15T19:40:23Z",
+            "recordedAt": "2026-12-15T19:40:23.546111Z",
+            "payload": {
+              "entryPrice": "5000.5"
+            },
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 6,
+            "type": "ENCERRADA",
+            "occurredAt": "2026-12-15T19:40:24Z",
+            "recordedAt": "2026-12-15T19:40:24.814572Z",
+            "payload": {
+              "exitPrice": "5010",
+              "exitReason": "STOP"
+            },
+            "corrects": null,
+            "reason": null
+          },
+          {
+            "id": 9,
+            "type": "CORRIGIDA",
+            "occurredAt": "2026-12-15T19:40:28.161386Z",
+            "recordedAt": "2026-12-15T19:40:28.163034Z",
+            "payload": {
+              "entryPrice": "5000"
+            },
+            "corrects": 5,
+            "reason": "Preço de entrada digitado errado (5000,5 em vez de 5000)."
+          }
+        ]
+      }
+    },
+    "calc_table": [
+      {
+        "op": "DIA-WIN-00001",
+        "direction": "COMPRA",
+        "contracts": 2,
+        "entry": "128000",
+        "exit": "128140",
+        "independent": {
+          "pts": "140",
+          "gross": "56.00",
+          "fees": "2.00",
+          "exec": "4.40",
+          "costs": "6.40",
+          "net": "49.60",
+          "r": "1.24"
+        },
+        "api": {
+          "grossPoints": "140",
+          "gross": "56.00",
+          "fees": "2.00",
+          "executionCost": "4.40",
+          "costsTotal": "6.40",
+          "net": "49.60",
+          "rMultiple": "1.24"
+        }
+      },
+      {
+        "op": "DIA-WDO-00002",
+        "direction": "VENDA",
+        "contracts": 3,
+        "entry": "5000",
+        "exit": "5010",
+        "independent": {
+          "pts": "-10",
+          "gross": "-300.00",
+          "fees": "3.00",
+          "exec": "60.00",
+          "costs": "63.00",
+          "net": "-363.00",
+          "r": "-1.21"
+        },
+        "api": {
+          "grossPoints": "-10",
+          "gross": "-300.00",
+          "fees": "3.00",
+          "executionCost": "60.00",
+          "costsTotal": "63.00",
+          "net": "-363.00",
+          "rMultiple": "-1.21"
+        }
+      }
+    ],
+    "stats": {
+      "n": 4,
+      "wins": 2,
+      "losses": 2,
+      "breakeven": 0,
+      "hitRate": "0.5000",
+      "avgWin": "64.30",
+      "avgLoss": "187.00",
+      "payoff": "0.34",
+      "expectancy": "-61.35",
+      "profitFactor": "0.34",
+      "grossTotal": "-134.00",
+      "costsTotal": "111.40",
+      "netTotal": "-245.40",
+      "maxDrawdown": "374.00",
+      "maxConsecutiveLosses": 2,
+      "avgR": "0.02",
+      "rCount": 2,
+      "distribution": {
+        "min": "-363.00",
+        "p25": "-99.00",
+        "median": "19.30",
+        "p75": "56.95",
+        "max": "79.00"
+      },
+      "smallSample": true,
+      "minSample": 30,
+      "open": 0,
+      "planned": 1,
+      "cancelled": 0,
+      "annulled": 1,
+      "corrected": 2,
+      "disclaimer": "Frequência e expectativa observadas na amostra de operações simuladas; não são probabilidade de lucro nem previsão de resultado."
+    }
+  }
+}
