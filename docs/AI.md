@@ -63,7 +63,7 @@ O cache elimina repetição; o custo real fica em `GET /ai/status` e em cada lin
 app/ai/result.py              status + AnalysisResult (independentes do fornecedor)
 app/ai/provider.py            Protocol AnalysisProvider + BaseProvider (fluxo comum: breaker, recusa, truncamento, política)
 app/ai/anthropic_provider.py  adaptador Anthropic (código da etapa 7, comportamento idêntico; `app.ai.client.AIClient` é alias)
-app/ai/openai_provider.py     adaptador OpenAI, saída estruturada (`chat.completions.parse` com o mesmo SignalExplanation)
+app/ai/openai_provider.py     adaptador OpenAI, Responses API (`responses.parse`, `text_format=SignalExplanation`, `store=False`)
 app/ai/budget.py              regras puras de orçamento
 app/services/ai_factory.py    escolhe o provedor por AI_PROVIDER (fora de app.ai, que não importa a configuração)
 ```
@@ -80,5 +80,15 @@ app/services/ai_factory.py    escolhe o provedor por AI_PROVIDER (fora de app.ai
 5. Cache e custos separados por **fornecedor e modelo**; `GET /ai/status` traz orçamento, restante, gasto do dia e quebra por modelo.
 6. Falta de saldo no fornecedor (`insufficient_quota`) vira `SALDO_INSUFICIENTE`. Configure também um limite mensal no painel da OpenAI e desligue a recarga automática: é a proteção que não depende do nosso código.
 
-### Pendências (aguardam autorização)
-Instalar o SDK `openai`, confirmar ID/parâmetros do modelo e preços na documentação oficial e fazer o primeiro teste real.
+### Documentação oficial consultada (developers.openai.com)
+- IDs confirmados: `gpt-6-luna` e `gpt-6.1-terra` (modelos de raciocínio; Chat Completions e Responses suportadas).
+- A documentação usa a **Responses API** com `text_format=` para saída estruturada; é o que o adaptador usa.
+- Preços Standard (US$/MTok, entrada / entrada em cache / saída): luna 0,10 / 0,01 / 0,50; terra 1,00 / 0,05 / 5,00.
+  (Batch tem 50% de desconto; não usado.) A página não diz se tokens de raciocínio são cobrados como saída; o cálculo
+  assume que sim (`output_tokens` já os inclui), que é a hipótese conservadora.
+- O custo local não aplica o desconto de entrada em cache: é uma estimativa levemente acima do real.
+- `reasoning.effort` padrão do modelo é `medium`; o adaptador usa `low` (configurável) para conter custo.
+
+### Primeira chamada real (gpt-6-luna)
+Ver o relatório da etapa: pipeline completo funcionou (Responses API, tokens, custo, auditoria, orçamento); a resposta foi
+barrada pela política (`REJEITADA_POLITICA`) e o motivo está em investigação.

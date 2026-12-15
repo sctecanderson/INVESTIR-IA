@@ -72,7 +72,7 @@ def test_unknown_cost_blocks_the_call(make_client) -> None:  # type: ignore[no-u
     c, sid = _setup(make_client, ai, openai_model=MODEL)  # sem preços
     r = c.post(f"{V}/signals/{sid}/analysis").json()
     assert r["status"] == "CUSTO_DESCONHECIDO" and r["explanation"] is None and r["provider"] == "openai"
-    assert sdk.chat.completions.calls == []
+    assert sdk.responses.calls == []
     st = c.get(f"{V}/ai/status").json()
     assert st["priceConfigured"] is False and st["provider"] == "openai"
 
@@ -86,7 +86,7 @@ def test_effective_cost_is_computed_from_returned_usage_and_audited(make_client,
     with engine.connect() as cn:
         row = cn.execute(text("SELECT provider, model, usage_json, price_in_per_mtok, price_out_per_mtok, cost_usd "
                               "FROM ai_analyses")).one()
-    assert row.provider == "openai" and row.usage_json == {"prompt_tokens": 1500, "completion_tokens": 800}
+    assert row.provider == "openai" and row.usage_json == {"input_tokens": 1500, "output_tokens": 800}
     assert float(row.price_in_per_mtok) == 1.0 and float(row.price_out_per_mtok) == 2.0
     assert float(row.cost_usd) == pytest.approx(0.0031)
 
@@ -97,7 +97,7 @@ def test_budget_is_never_exceeded_and_blocked_calls_are_not_sent(make_client) ->
     assert c.post(f"{V}/signals/{sid}/analysis").json()["status"] == "OK"  # pior caso ~0,005 cabe
     r = c.post(f"{V}/signals/{sid}/analysis", json={"refresh": True}).json()  # gasto 0,0031 + pior caso > 0,0065
     assert r["status"] == "ORCAMENTO_ESGOTADO" and r["explanation"] is None
-    assert len(sdk.chat.completions.calls) == 1
+    assert len(sdk.responses.calls) == 1
     st = c.get(f"{V}/ai/status").json()
     assert st["budgetUsd"] == 0.0065 and st["costUsd"] <= st["budgetUsd"]
     assert st["remainingUsd"] == pytest.approx(0.0065 - 0.0031, abs=1e-6)
@@ -107,14 +107,14 @@ def test_budget_smaller_than_one_worst_case_blocks_everything(make_client) -> No
     ai, sdk = _oa(max_tokens=1000)
     c, sid = _setup(make_client, ai, openai_budget_usd=0.001, **PRICED)
     assert c.post(f"{V}/signals/{sid}/analysis").json()["status"] == "ORCAMENTO_ESGOTADO"
-    assert sdk.chat.completions.calls == []
+    assert sdk.responses.calls == []
 
 
 def test_daily_budget_blocks(make_client) -> None:  # type: ignore[no-untyped-def]
     ai, sdk = _oa(max_tokens=1000)
     c, sid = _setup(make_client, ai, ai_daily_budget_usd=0.001, **PRICED)
     assert c.post(f"{V}/signals/{sid}/analysis").json()["status"] == "ORCAMENTO_ESGOTADO"
-    assert sdk.chat.completions.calls == []
+    assert sdk.responses.calls == []
 
 
 def test_in_flight_reservations_count_against_the_budget(make_client) -> None:  # type: ignore[no-untyped-def]
@@ -161,7 +161,7 @@ def test_cache_and_costs_are_separated_by_provider_and_model(make_client) -> Non
     c2.post(f"{V}/signals/evaluate")
     r = c2.post(f"{V}/signals/{sid}/analysis").json()
     assert r["cached"] is False and r["provider"] == "openai"  # a análise da Anthropic NÃO é reaproveitada
-    assert len(o_sdk.chat.completions.calls) == 1 and len(a_sdk.messages.calls) == 1
+    assert len(o_sdk.responses.calls) == 1 and len(a_sdk.messages.calls) == 1
 
     st = c2.get(f"{V}/ai/status").json()
     by = {(x["provider"], x["model"]): x for x in st["byModel"]}

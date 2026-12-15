@@ -14,7 +14,7 @@ def make_provider(cfg: Settings) -> AnalysisProvider:
     if cfg.ai_provider == "openai":
         return OpenAIProvider(
             cfg.openai_api_key, cfg.openai_model or "", timeout_s=cfg.ai_timeout_s,
-            max_tokens=cfg.openai_max_output_tokens,
+            max_tokens=cfg.openai_max_output_tokens, reasoning_effort=cfg.openai_reasoning_effort,
         )
     return AnthropicProvider(cfg.anthropic_api_key, cfg.ai_model, cfg.ai_timeout_s, cfg.ai_max_tokens)
 

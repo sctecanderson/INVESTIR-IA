@@ -42,8 +42,8 @@ def fake_sdk(outcome: Any) -> Any:
     return SimpleNamespace(messages=FakeMessages(outcome))
 
 
-# ---------- OpenAI (SDK falso: nenhum pacote `openai` é necessário) ----------
-class FakeCompletions:
+# ---------- OpenAI (SDK falso, Responses API: nenhum pacote real é necessário) ----------
+class FakeResponses:
     def __init__(self, outcome: Any) -> None:
         self.outcome, self.calls = outcome, []
 
@@ -54,17 +54,18 @@ class FakeCompletions:
         return self.outcome
 
 
-def openai_response(parsed: Any, finish: str = "stop", refusal: str | None = None, in_tok: int = 1500,
-                    out_tok: int = 800, model: str = "gpt-6.1-terra") -> Any:
-    msg = SimpleNamespace(parsed=parsed, refusal=refusal)
+def openai_response(parsed: Any, status: str = "completed", incomplete: str | None = None, refusal: str | None = None,
+                    in_tok: int = 1500, out_tok: int = 800, model: str = "gpt-6-luna") -> Any:
+    content = [SimpleNamespace(type="refusal", refusal=refusal)] if refusal else [SimpleNamespace(type="output_text")]
     return SimpleNamespace(
-        choices=[SimpleNamespace(message=msg, finish_reason=finish)], model=model,
-        usage=SimpleNamespace(prompt_tokens=in_tok, completion_tokens=out_tok),
+        output_parsed=parsed, status=status, model=model, output=[SimpleNamespace(type="message", content=content)],
+        incomplete_details=SimpleNamespace(reason=incomplete) if incomplete else None,
+        usage=SimpleNamespace(input_tokens=in_tok, output_tokens=out_tok),
     )
 
 
 def fake_openai_sdk(outcome: Any) -> Any:
-    return SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions(outcome)))
+    return SimpleNamespace(responses=FakeResponses(outcome))
 
 
 def sdk_error(name: str, bases: tuple[str, ...] = (), **attrs: Any) -> Exception:

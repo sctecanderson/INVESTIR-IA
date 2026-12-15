@@ -45,14 +45,14 @@ def test_contract_success_records_provider_model_usage_and_version(name: str) ->
     assert r.input_tokens > 0 and r.output_tokens > 0 and r.usage_raw  # uso como a API devolveu
 
 
-def test_openai_request_is_structured_read_only_and_uses_configured_model() -> None:
+def test_openai_request_uses_responses_api_structured_and_stateless() -> None:
     sdk = fake_openai_sdk(openai_response(good_explanation()))
-    OpenAIProvider("k", "gpt-6.1-terra", max_tokens=4321, sdk=sdk).analyze(make_input())
-    kw = sdk.chat.completions.calls[0]
-    assert kw["model"] == "gpt-6.1-terra" and kw["response_format"] is SignalExplanation
-    assert kw["max_completion_tokens"] == 4321 and "tools" not in kw and "temperature" not in kw
-    assert kw["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
-    assert "<dados>" in kw["messages"][1]["content"]
+    OpenAIProvider("k", "gpt-6-luna", max_tokens=4321, reasoning_effort="low", sdk=sdk).analyze(make_input())
+    kw = sdk.responses.calls[0]
+    assert kw["model"] == "gpt-6-luna" and kw["text_format"] is SignalExplanation
+    assert kw["max_output_tokens"] == 4321 and kw["reasoning"] == {"effort": "low"} and kw["store"] is False
+    assert kw["instructions"] == SYSTEM_PROMPT and "tools" not in kw and "temperature" not in kw
+    assert kw["input"][0]["role"] == "user" and "<dados>" in kw["input"][0]["content"]
 
 
 @pytest.mark.parametrize("exc,status", [
@@ -78,8 +78,10 @@ def test_openai_errors_map_to_status_without_leaking_text(exc, status) -> None: 
 
 def test_openai_refusal_truncation_missing_parse_and_policy() -> None:
     assert oa(openai_response(None, refusal="não posso")).analyze(make_input()).status == aic.REFUSED
-    assert oa(openai_response(None, finish="content_filter")).analyze(make_input()).status == aic.REFUSED
-    assert oa(openai_response(good_explanation(), finish="length")).analyze(make_input()).status == aic.INVALID
+    cf = openai_response(None, status="incomplete", incomplete="content_filter")
+    assert oa(cf).analyze(make_input()).status == aic.REFUSED
+    cut = openai_response(good_explanation(), status="incomplete", incomplete="max_output_tokens")
+    assert oa(cut).analyze(make_input()).status == aic.INVALID
     assert oa(openai_response(None)).analyze(make_input()).status == aic.INVALID
     bad = good_explanation(summary="Há 80% de chance de lucro nesta operação.")
     r = oa(openai_response(bad)).analyze(make_input())
@@ -92,7 +94,7 @@ def test_openai_circuit_breaker_and_disabled_states() -> None:
     c.analyze(make_input())
     c.analyze(make_input())
     assert c.breaker_open and c.analyze(make_input()).status == aic.CIRCUIT_OPEN
-    assert len(c._sdk.chat.completions.calls) == 2
+    assert len(c._sdk.responses.calls) == 2
     t[0] = 61
     assert not c.breaker_open
     r = OpenAIProvider(None, "gpt-6.1-terra").analyze(make_input())
@@ -126,3 +128,40 @@ def test_key_never_in_provider_results_or_settings_repr() -> None:
     assert KEY not in repr(s)
     r = oa(sdk_error("AuthenticationError", ("APIStatusError",))).analyze(make_input())
     assert KEY not in repr(r)
+
+
+def test_real_openai_sdk_request_shape_via_mock_transport() -> None:
+    """Usa o SDK oficial de verdade (se instalado), com transporte simulado: valida o formato exato do pedido."""
+    import json
+
+    openai = pytest.importorskip("openai")
+    try:
+        import httpx2 as httpx
+    except ImportError:
+        import httpx  # type: ignore[no-redef]
+
+    seen: dict = {}  # type: ignore[type-arg]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(url=str(request.url), body=json.loads(request.content), auth=request.headers.get("authorization"))
+        text = good_explanation().model_dump_json()
+        return httpx.Response(200, json={
+            "id": "resp_1", "object": "response", "created_at": 0, "status": "completed", "model": "gpt-6-luna",
+            "output": [{"id": "msg_1", "type": "message", "role": "assistant", "status": "completed",
+                        "content": [{"type": "output_text", "text": text, "annotations": []}]}],
+            "parallel_tool_calls": False, "tool_choice": "auto", "tools": [],
+            "usage": {"input_tokens": 1234, "input_tokens_details": {"cached_tokens": 0},
+                      "output_tokens": 567, "output_tokens_details": {"reasoning_tokens": 100}, "total_tokens": 1801},
+        })
+
+    sdk = openai.OpenAI(api_key="k-test", base_url=OFFICIAL_BASE_URL, max_retries=0,
+                        http_client=httpx.Client(transport=httpx.MockTransport(handler)))
+    r = OpenAIProvider("k", "gpt-6-luna", sdk=sdk).analyze(make_input())
+    assert r.status == aic.OK, r
+    assert (r.input_tokens, r.output_tokens) == (1234, 567) and r.served_model == "gpt-6-luna"
+    assert r.usage_raw["output_tokens_details"]["reasoning_tokens"] == 100
+    b = seen["body"]
+    assert seen["url"] == "https://api.openai.com/v1/responses" and seen["auth"] == "Bearer k-test"
+    assert b["model"] == "gpt-6-luna" and b["instructions"] == SYSTEM_PROMPT and b["store"] is False
+    assert b["max_output_tokens"] == 8000 and b["reasoning"] == {"effort": "low"}
+    assert b["text"]["format"]["type"] == "json_schema" and b["text"]["format"]["strict"] is True

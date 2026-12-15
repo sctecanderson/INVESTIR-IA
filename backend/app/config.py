@@ -16,6 +16,13 @@ def _bool(name: str, default: bool) -> bool:
     return default if raw is None else raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _effort() -> str:
+    e = os.environ.get("OPENAI_REASONING_EFFORT", "low").strip().lower()
+    if e not in {"none", "low", "medium", "high", "xhigh", "max"}:
+        raise RuntimeError("OPENAI_REASONING_EFFORT inválido")
+    return e
+
+
 def _provider() -> str:
     p = os.environ.get("AI_PROVIDER", "anthropic").strip().lower()
     if p not in {"anthropic", "openai"}:
@@ -43,6 +50,7 @@ class Settings:
     openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str | None = None  # sem padrão: o modelo é escolha explícita do operador
     openai_max_output_tokens: int = 8000  # inclui raciocínio interno
+    openai_reasoning_effort: str = "low"  # none|low|medium|high|xhigh|max (mais esforço = mais tokens = mais custo)
     openai_price_in_per_mtok: float | None = None  # sem preço configurado ⇒ nenhuma chamada é enviada
     openai_price_out_per_mtok: float | None = None
     # orçamento acumulado (US$) por fornecedor; None = sem teto. Teto diário vale para o fornecedor ativo.
@@ -75,6 +83,7 @@ class Settings:
             openai_api_key=os.environ.get("OPENAI_API_KEY") or None,
             openai_model=os.environ.get("OPENAI_MODEL") or None,
             openai_max_output_tokens=int(os.environ.get("OPENAI_MAX_OUTPUT_TOKENS", "8000")),
+            openai_reasoning_effort=_effort(),
             openai_price_in_per_mtok=_opt_float("OPENAI_PRICE_IN_PER_MTOK"),
             openai_price_out_per_mtok=_opt_float("OPENAI_PRICE_OUT_PER_MTOK"),
             openai_budget_usd=float(os.environ.get("OPENAI_BUDGET_USD", "3.50")),

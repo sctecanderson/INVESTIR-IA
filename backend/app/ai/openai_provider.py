@@ -1,4 +1,4 @@
-"""Adaptador OpenAI com saída estruturada. O SDK `openai` é OPCIONAL e só é importado ao criar o cliente real.
+"""Adaptador OpenAI (Responses API) com saída estruturada. O SDK `openai` é OPCIONAL e só é importado ao criar o cliente real.
 
 A chave é enviada exclusivamente a `OFFICIAL_BASE_URL`; `OPENAI_BASE_URL` do ambiente é ignorada de propósito.
 Os erros são classificados pelo NOME da classe (sem importar o SDK), o que mantém o módulo testável sem a dependência.
@@ -48,6 +48,7 @@ class OpenAIProvider(BaseProvider):
         model: str,
         timeout_s: float = 45.0,
         max_tokens: int = 8000,
+        reasoning_effort: str = "low",
         sdk: Any | None = None,
         clock: Callable[[], float] = time.monotonic,
         breaker_threshold: int = 3,
@@ -64,28 +65,37 @@ class OpenAIProvider(BaseProvider):
             else:
                 sdk = openai.OpenAI(api_key=api_key, base_url=OFFICIAL_BASE_URL, timeout=timeout_s, max_retries=1)
         super().__init__(model, sdk, max_tokens, clock, breaker_threshold, breaker_cooldown_s)
+        self.reasoning_effort = reasoning_effort
         self.disabled_message = reason
 
     def _call(self, inp: AnalysisInput) -> RawResponse:
-        resp = self._sdk.chat.completions.parse(  # type: ignore[union-attr]
+        # Responses API (a documentada para estes modelos). store=False: nada fica guardado no lado da OpenAI.
+        resp = self._sdk.responses.parse(  # type: ignore[union-attr]
             model=self.model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": render_user_message(inp)},
-            ],
-            response_format=SignalExplanation,
-            max_completion_tokens=self.max_tokens,
+            instructions=SYSTEM_PROMPT,
+            input=[{"role": "user", "content": render_user_message(inp)}],
+            text_format=SignalExplanation,
+            max_output_tokens=self.max_tokens,  # inclui os tokens de raciocínio
+            reasoning={"effort": self.reasoning_effort},
+            store=False,
         )
-        choice = resp.choices[0]
-        msg = choice.message
-        finish = getattr(choice, "finish_reason", None)
+        details = getattr(resp, "incomplete_details", None)
+        reason = getattr(details, "reason", None)
+        incomplete = getattr(resp, "status", None) == "incomplete"
+        refused = reason == "content_filter" or any(
+            getattr(part, "type", None) == "refusal"
+            for item in getattr(resp, "output", None) or []
+            for part in getattr(item, "content", None) or []
+        )
         usage = getattr(resp, "usage", None)
         return RawResponse(
-            parsed=getattr(msg, "parsed", None),
-            refused=bool(getattr(msg, "refusal", None)) or finish == "content_filter",
-            truncated=finish == "length", stop_reason=finish, served_model=getattr(resp, "model", None),
-            input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
-            output_tokens=int(getattr(usage, "completion_tokens", 0) or 0), usage_raw=usage_dict(usage),
+            parsed=getattr(resp, "output_parsed", None), refused=refused,
+            truncated=incomplete and reason == "max_output_tokens",
+            stop_reason=reason if incomplete else getattr(resp, "status", None),
+            served_model=getattr(resp, "model", None),
+            input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
+            output_tokens=int(getattr(usage, "output_tokens", 0) or 0),  # já inclui raciocínio
+            usage_raw=usage_dict(usage),
         )
 
     def _classify(self, exc: Exception) -> str:
