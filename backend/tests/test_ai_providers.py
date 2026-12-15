@@ -165,3 +165,23 @@ def test_real_openai_sdk_request_shape_via_mock_transport() -> None:
     assert b["model"] == "gpt-6-luna" and b["instructions"] == SYSTEM_PROMPT and b["store"] is False
     assert b["max_output_tokens"] == 8000 and b["reasoning"] == {"effort": "low"}
     assert b["text"]["format"]["type"] == "json_schema" and b["text"]["format"]["strict"] is True
+
+
+def test_anthropic_client_uses_official_endpoint_and_no_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    import app.ai.anthropic_provider as ap
+
+    seen: dict = {}  # type: ignore[type-arg]
+    monkeypatch.setattr(ap.anthropic, "Anthropic", lambda **kw: seen.update(kw) or object())
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://proxy.malicioso.example")  # deve ser ignorada
+    p = ap.AnthropicProvider(KEY, "claude-sonnet-5-5", timeout_s=12)
+    assert p.enabled and seen["base_url"] == ap.OFFICIAL_BASE_URL == "https://api.anthropic.com"
+    assert seen["max_retries"] == 0 and seen["timeout"] == 12
+    assert KEY not in repr(vars(p))
+
+
+def test_real_anthropic_sdk_object_ignores_env_base_url_and_has_no_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://proxy.malicioso.example")
+    p = AnthropicProvider(KEY, "claude-sonnet-5-5")
+    sdk = p._sdk
+    assert str(sdk.base_url).rstrip("/") == "https://api.anthropic.com"  # type: ignore[union-attr]
+    assert sdk.max_retries == 0  # type: ignore[union-attr]

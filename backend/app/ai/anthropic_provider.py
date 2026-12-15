@@ -13,6 +13,8 @@ from app.ai.provider import BaseProvider, RawResponse, usage_dict
 from app.ai.result import AUTH_ERROR, ERROR, INVALID, RATE_LIMITED, TIMEOUT, UNAVAILABLE
 from app.ai.schemas import AnalysisInput, SignalExplanation
 
+OFFICIAL_BASE_URL = "https://api.anthropic.com"  # ANTHROPIC_BASE_URL do ambiente é ignorada de propósito
+
 
 class AnthropicProvider(BaseProvider):
     name = "anthropic"
@@ -27,9 +29,12 @@ class AnthropicProvider(BaseProvider):
         clock: Callable[[], float] = time.monotonic,
         breaker_threshold: int = 3,
         breaker_cooldown_s: float = 60.0,
+        max_retries: int = 0,  # 0: o SDK nunca repete sozinho (uma tentativa = no máximo uma cobrança)
     ) -> None:
         if sdk is None and api_key:
-            sdk = anthropic.Anthropic(api_key=api_key, timeout=timeout_s, max_retries=1)
+            sdk = anthropic.Anthropic(
+                api_key=api_key, base_url=OFFICIAL_BASE_URL, timeout=timeout_s, max_retries=max_retries
+            )
         super().__init__(model, sdk, max_tokens, clock, breaker_threshold, breaker_cooldown_s)
         self.disabled_message = "IA desabilitada: ANTHROPIC_API_KEY não configurada no servidor."
 
