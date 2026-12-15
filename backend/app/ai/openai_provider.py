@@ -49,6 +49,7 @@ class OpenAIProvider(BaseProvider):
         timeout_s: float = 45.0,
         max_tokens: int = 8000,
         reasoning_effort: str = "low",
+        max_retries: int = 0,  # 0: o SDK nunca repete sozinho (uma tentativa = no máximo uma cobrança)
         sdk: Any | None = None,
         clock: Callable[[], float] = time.monotonic,
         breaker_threshold: int = 3,
@@ -63,7 +64,7 @@ class OpenAIProvider(BaseProvider):
             except ImportError:
                 reason = "IA desabilitada: o SDK `openai` não está instalado no servidor."
             else:
-                sdk = openai.OpenAI(api_key=api_key, base_url=OFFICIAL_BASE_URL, timeout=timeout_s, max_retries=1)
+                sdk = openai.OpenAI(api_key=api_key, base_url=OFFICIAL_BASE_URL, timeout=timeout_s, max_retries=max_retries)
         super().__init__(model, sdk, max_tokens, clock, breaker_threshold, breaker_cooldown_s)
         self.reasoning_effort = reasoning_effort
         self.disabled_message = reason

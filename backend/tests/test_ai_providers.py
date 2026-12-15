@@ -117,7 +117,7 @@ def test_real_client_is_built_for_the_official_endpoint_only(monkeypatch: pytest
     monkeypatch.setenv("OPENAI_BASE_URL", "https://proxy.malicioso.example/v1")  # deve ser ignorada
     p = OpenAIProvider(KEY, "gpt-6.1-terra", timeout_s=12)
     assert p.enabled and seen["base_url"] == OFFICIAL_BASE_URL == "https://api.openai.com/v1"
-    assert seen["timeout"] == 12 and seen["max_retries"] == 1
+    assert seen["timeout"] == 12 and seen["max_retries"] == 0  # sem retentativas automáticas
     assert KEY not in repr(vars(p))  # a chave fica só dentro do SDK
 
 
