@@ -159,6 +159,7 @@ export function ActionPanel({
           >
             <input
               type="datetime-local"
+              step="1"
               className={inputCls}
               value={when}
               onChange={(e) => setWhen(e.target.value)}
