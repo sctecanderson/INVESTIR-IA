@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.ai.client import AIClient
+from app.ai.provider import AnalysisProvider
 from app.api.routes import VERSION, router
 from app.api.ws import Hub
 from app.config import Settings
@@ -16,12 +16,13 @@ from app.data_providers.base import MarketDataProvider
 from app.data_providers.simulated import SimulatedProvider
 from app.db.session import make_engine, make_session_factory
 from app.services import ticker
+from app.services.ai_factory import budget_for, make_provider, price_overrides
 from app.services.analysis import AnalysisService
 from app.services.runner import Runner
 
 
 def create_app(
-    settings: Settings | None = None, provider: MarketDataProvider | None = None, ai_client: AIClient | None = None,
+    settings: Settings | None = None, provider: MarketDataProvider | None = None, ai_client: AnalysisProvider | None = None,
 ) -> FastAPI:
     cfg = settings or Settings.from_env()
     engine = make_engine(cfg.database_url)
@@ -42,8 +43,8 @@ def create_app(
         CORSMiddleware, allow_origins=list(cfg.cors_origins), allow_methods=["GET", "POST"], allow_headers=["*"],
     )
     app.state.runner = runner
-    ai = ai_client or AIClient(cfg.anthropic_api_key, cfg.ai_model, cfg.ai_timeout_s, cfg.ai_max_tokens)
-    app.state.ai = AnalysisService(runner, ai, cfg.ai_max_per_minute)
+    ai = ai_client or make_provider(cfg)
+    app.state.ai = AnalysisService(runner, ai, cfg.ai_max_per_minute, budget_for(cfg), price_overrides(cfg))
     app.state.hub = Hub()
     app.include_router(router)
     return app

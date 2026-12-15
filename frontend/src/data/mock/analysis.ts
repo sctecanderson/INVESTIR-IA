@@ -6,6 +6,7 @@ export function mockAnalysis(signalId: string): SignalAnalysis {
     id: null,
     signalId,
     status: 'OK',
+    provider: 'anthropic',
     model: 'demonstração (sem IA)',
     servedModel: null,
     promptVersion: 'mock',

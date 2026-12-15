@@ -1,4 +1,4 @@
-# Camada de IA (etapa 7)
+# Camada de IA (etapas 7 e 7.1: multi-provedor)
 
 A IA **explica**; o motor quantitativo **decide**. Claude recebe uma cópia imutável de um sinal já emitido, dos
 indicadores calculados pelo motor e da qualidade dos dados, e devolve uma explicação estruturada em pt-BR.
@@ -57,3 +57,28 @@ O cache elimina repetição; o custo real fica em `GET /ai/status` e em cada lin
 ## Decisões / não feito
 - Fallback server-side para recusas (`fallbacks`, beta) **não** foi habilitado: uma recusa vira status `RECUSADA`, sem trocar de modelo.
 - Nenhuma chamada real à API foi feita no desenvolvimento (testes usam SDK falso e o SDK real com transporte simulado).
+
+## Multi-provedor (7.1)
+```
+app/ai/result.py              status + AnalysisResult (independentes do fornecedor)
+app/ai/provider.py            Protocol AnalysisProvider + BaseProvider (fluxo comum: breaker, recusa, truncamento, política)
+app/ai/anthropic_provider.py  adaptador Anthropic (código da etapa 7, comportamento idêntico; `app.ai.client.AIClient` é alias)
+app/ai/openai_provider.py     adaptador OpenAI, saída estruturada (`chat.completions.parse` com o mesmo SignalExplanation)
+app/ai/budget.py              regras puras de orçamento
+app/services/ai_factory.py    escolhe o provedor por AI_PROVIDER (fora de app.ai, que não importa a configuração)
+```
+- **Padrão: `AI_PROVIDER=anthropic`** até a OpenAI ser validada em chamada real.
+- O SDK `openai` é **opcional** (`pip install -e ".[openai]"`), importado só ao criar o cliente real; ausente ⇒ provedor desabilitado com mensagem clara.
+- A chave OpenAI só é enviada a `https://api.openai.com/v1` (`OPENAI_BASE_URL` do ambiente é ignorada de propósito).
+- Modelo (`OPENAI_MODEL`) e preços (`OPENAI_PRICE_IN/OUT_PER_MTOK`) **não têm padrão**.
+
+### Controle de custo e orçamento
+1. **Custo desconhecido nunca chama** (`CUSTO_DESCONHECIDO`): vale para qualquer fornecedor/modelo sem preço.
+2. **Pré-cheque pior-caso** antes de cada chamada: tokens de entrada estimados + teto de saída. Se `gasto + reservas em andamento + pior caso` passar do teto, a chamada **não sai** (`ORCAMENTO_ESGOTADO`). Reservas evitam estourar com pedidos simultâneos.
+3. Tetos: `OPENAI_BUDGET_USD` (padrão **3,50**, acumulado por fornecedor), `ANTHROPIC_BUDGET_USD`, `AI_DAILY_BUDGET_USD` (dia UTC).
+4. **Custo efetivo**: calculado a partir dos tokens que a API devolveu (as APIs não devolvem valor em dólar). Ficam gravados `usage_json` (uso bruto), os preços usados e `cost_usd`.
+5. Cache e custos separados por **fornecedor e modelo**; `GET /ai/status` traz orçamento, restante, gasto do dia e quebra por modelo.
+6. Falta de saldo no fornecedor (`insufficient_quota`) vira `SALDO_INSUFICIENTE`. Configure também um limite mensal no painel da OpenAI e desligue a recarga automática: é a proteção que não depende do nosso código.
+
+### Pendências (aguardam autorização)
+Instalar o SDK `openai`, confirmar ID/parâmetros do modelo e preços na documentação oficial e fazer o primeiro teste real.

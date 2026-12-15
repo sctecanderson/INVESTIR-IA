@@ -110,7 +110,8 @@ export function AiExplanation({ signalId }: { signalId: string }) {
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-subtle">
             <Badge tone="neutral">IA</Badge>
-            <span className="num">{analysis.servedModel ?? analysis.model}</span>
+            <span>{analysis.provider}</span>
+            <span className="num">· {analysis.servedModel ?? analysis.model}</span>
             <span>· prompt {analysis.promptVersion}</span>
             <span>· {fmtDateTime(analysis.requestedAt)}</span>
             {analysis.explanation && <span>· {SUFFICIENCY[analysis.explanation.sufficiency]}</span>}

@@ -200,6 +200,7 @@ class AnalysisOut(Camel):
     id: int | None
     signal_id: str
     status: str
+    provider: str
     model: str
     served_model: str | None
     prompt_version: str
@@ -217,13 +218,31 @@ class AnalysisOut(Camel):
     )
 
 
-class AiStatus(Camel):
-    enabled: bool
+class AiModelUsage(Camel):
+    provider: str
     model: str
-    prompt_version: str
-    breaker_open: bool
-    max_per_minute: int
     analyses: int
     cost_usd: float
     input_tokens: int
     output_tokens: int
+
+
+class AiStatus(Camel):
+    enabled: bool
+    provider: str
+    model: str
+    prompt_version: str
+    breaker_open: bool
+    max_per_minute: int
+    # totais do fornecedor ativo
+    analyses: int
+    cost_usd: float
+    input_tokens: int
+    output_tokens: int
+    # orçamento (None = sem teto) e custo desconhecido bloqueia chamadas
+    budget_usd: float | None
+    remaining_usd: float | None
+    daily_budget_usd: float | None
+    spent_today_usd: float
+    price_configured: bool
+    by_model: list[AiModelUsage]

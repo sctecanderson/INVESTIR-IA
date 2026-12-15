@@ -164,7 +164,7 @@ def _camel_keys(d: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def _analysis_out(a: AiAnalysis, public_id: str, cached: bool) -> s.AnalysisOut:
     return s.AnalysisOut(
-        id=a.id, signal_id=public_id, status=a.status, model=a.model, served_model=a.served_model,
+        id=a.id, signal_id=public_id, status=a.status, provider=a.provider, model=a.model, served_model=a.served_model,
         prompt_version=a.prompt_version, requested_at=a.requested_at, data_as_of=a.data_as_of,
         explanation=_camel_keys(a.result_json), warnings=list(a.warnings or []), error=a.error_message,
         usage=s.AnalysisUsage(input_tokens=a.input_tokens, output_tokens=a.output_tokens,
@@ -184,10 +184,15 @@ def _signal_or_404(db: Session, public_id: str) -> Signal:
 def ai_status(db: Session = Depends(get_db), ai: AnalysisService = Depends(get_ai),
               runner: Runner = Depends(get_runner)) -> s.AiStatus:
     t = ai.totals(db)
-    return s.AiStatus(enabled=ai.ai.enabled, model=ai.ai.model, prompt_version=PROMPT_VERSION,
-                      breaker_open=ai.ai.breaker_open, max_per_minute=ai.limiter.per_minute,
-                      analyses=t["analyses"], cost_usd=t["cost_usd"], input_tokens=t["input_tokens"],
-                      output_tokens=t["output_tokens"])
+    return s.AiStatus(
+        enabled=ai.ai.enabled, provider=ai.ai.name, model=ai.ai.model, prompt_version=PROMPT_VERSION,
+        breaker_open=ai.ai.breaker_open, max_per_minute=ai.limiter.per_minute,
+        analyses=t["analyses"], cost_usd=t["cost_usd"], input_tokens=t["input_tokens"],
+        output_tokens=t["output_tokens"], budget_usd=ai.budget.total_usd, remaining_usd=t["remaining_usd"],
+        daily_budget_usd=ai.budget.daily_usd, spent_today_usd=t["spent_today_usd"],
+        price_configured=ai.prices() is not None,
+        by_model=[s.AiModelUsage(**{k: v for k, v in r.items()}) for r in t["by_model"]],
+    )
 
 
 @router.get("/signals/{public_id}/analysis", response_model=s.AnalysisOut | None)

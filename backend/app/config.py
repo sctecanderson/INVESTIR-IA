@@ -6,9 +6,21 @@ import os
 from dataclasses import dataclass, field
 
 
+def _opt_float(name: str) -> float | None:
+    raw = os.environ.get(name)
+    return float(raw) if raw not in (None, "") else None
+
+
 def _bool(name: str, default: bool) -> bool:
     raw = os.environ.get(name)
     return default if raw is None else raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _provider() -> str:
+    p = os.environ.get("AI_PROVIDER", "anthropic").strip().lower()
+    if p not in {"anthropic", "openai"}:
+        raise RuntimeError("AI_PROVIDER deve ser 'anthropic' ou 'openai'")
+    return p
 
 
 @dataclass(frozen=True)
@@ -26,6 +38,17 @@ class Settings:
     ai_timeout_s: float = 45.0
     ai_max_tokens: int = 8000
     ai_max_per_minute: int = 10  # teto de análises novas por minuto (controle de custo)
+    # --- multi-provedor: anthropic é o padrão até a OpenAI ser validada em chamada real ---
+    ai_provider: str = "anthropic"
+    openai_api_key: str | None = field(default=None, repr=False)
+    openai_model: str | None = None  # sem padrão: o modelo é escolha explícita do operador
+    openai_max_output_tokens: int = 8000  # inclui raciocínio interno
+    openai_price_in_per_mtok: float | None = None  # sem preço configurado ⇒ nenhuma chamada é enviada
+    openai_price_out_per_mtok: float | None = None
+    # orçamento acumulado (US$) por fornecedor; None = sem teto. Teto diário vale para o fornecedor ativo.
+    openai_budget_usd: float | None = 3.50
+    anthropic_budget_usd: float | None = None
+    ai_daily_budget_usd: float | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -48,4 +71,13 @@ class Settings:
             ai_timeout_s=float(os.environ.get("AI_TIMEOUT_S", "45")),
             ai_max_tokens=int(os.environ.get("AI_MAX_TOKENS", "8000")),
             ai_max_per_minute=int(os.environ.get("AI_MAX_PER_MINUTE", "10")),
+            ai_provider=_provider(),
+            openai_api_key=os.environ.get("OPENAI_API_KEY") or None,
+            openai_model=os.environ.get("OPENAI_MODEL") or None,
+            openai_max_output_tokens=int(os.environ.get("OPENAI_MAX_OUTPUT_TOKENS", "8000")),
+            openai_price_in_per_mtok=_opt_float("OPENAI_PRICE_IN_PER_MTOK"),
+            openai_price_out_per_mtok=_opt_float("OPENAI_PRICE_OUT_PER_MTOK"),
+            openai_budget_usd=float(os.environ.get("OPENAI_BUDGET_USD", "3.50")),
+            anthropic_budget_usd=_opt_float("ANTHROPIC_BUDGET_USD"),
+            ai_daily_budget_usd=_opt_float("AI_DAILY_BUDGET_USD"),
         )

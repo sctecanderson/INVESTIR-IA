@@ -17,10 +17,12 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai import client as aic
-from app.ai.client import AIClient, AnalysisResult
-from app.ai.pricing import estimate_cost_usd
+from app.ai import result as aic
+from app.ai.budget import BudgetPolicy, check_budget, worst_case_cost_usd
+from app.ai.pricing import Overrides, estimate_cost_usd, prices_for
 from app.ai.prompt import PROMPT_VERSION
+from app.ai.provider import AnalysisProvider
+from app.ai.result import AnalysisResult
 from app.ai.schemas import AnalysisInput, DataFacts, MarketFacts, SignalFacts, StateChange
 from app.db.models import AiAnalysis, Signal
 from app.quant import indicators as ind
@@ -121,9 +123,42 @@ class Outcome:
 
 
 class AnalysisService:
-    def __init__(self, runner: Runner, ai: AIClient, per_minute: int) -> None:
+    def __init__(
+        self, runner: Runner, ai: AnalysisProvider, per_minute: int,
+        budget: BudgetPolicy | None = None, price_overrides: Overrides | None = None,
+    ) -> None:
         self.runner, self.ai = runner, ai
         self.limiter = SlidingLimiter(per_minute)
+        self.budget = budget or BudgetPolicy(total_usd=None)
+        self.overrides = price_overrides or {}
+        self._reserved = 0.0  # custo pior-caso das chamadas em andamento (evita estourar com pedidos simultâneos)
+        self._lock = threading.Lock()
+
+    # ---- orçamento ----
+    def prices(self) -> tuple[float, float] | None:
+        return prices_for(self.ai.name, self.ai.model, self.overrides)
+
+    def worst_case(self, inp: AnalysisInput) -> float | None:
+        return worst_case_cost_usd(self.prices(), self.ai.estimate_input_tokens(inp), self.ai.max_tokens)
+
+    def spent(self, db: Session) -> tuple[float, float]:
+        """(acumulado, hoje UTC) do fornecedor ativo, somando todos os modelos."""
+        day = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        base = select(func.coalesce(func.sum(AiAnalysis.cost_usd), 0)).where(AiAnalysis.provider == self.ai.name)
+        return float(db.scalar(base) or 0), float(db.scalar(base.where(AiAnalysis.requested_at >= day)) or 0)
+
+    def _reserve(self, db: Session, inp: AnalysisInput) -> tuple[str | None, float]:
+        worst = self.worst_case(inp)
+        with self._lock:
+            total, today = self.spent(db)
+            blocked = check_budget(self.budget, worst, total, today, self._reserved)
+            if blocked is None and worst is not None:
+                self._reserved += worst
+            return blocked, worst or 0.0
+
+    def _release(self, amount: float) -> None:
+        with self._lock:
+            self._reserved = max(0.0, self._reserved - amount)
 
     def latest(self, db: Session, signal_id: int) -> AiAnalysis | None:
         return db.scalar(select(AiAnalysis).where(AiAnalysis.signal_id == signal_id)
@@ -135,7 +170,8 @@ class AnalysisService:
         digest = input_hash(inp)
         if not refresh:
             hit = db.scalar(select(AiAnalysis).where(
-                AiAnalysis.signal_id == row.id, AiAnalysis.input_hash == digest, AiAnalysis.status == aic.OK,
+                AiAnalysis.signal_id == row.id, AiAnalysis.provider == self.ai.name, AiAnalysis.input_hash == digest,
+                AiAnalysis.status == aic.OK,
                 AiAnalysis.prompt_version == PROMPT_VERSION, AiAnalysis.model == self.ai.model,
             ).order_by(AiAnalysis.id.desc()).limit(1))
             if hit:
@@ -143,11 +179,22 @@ class AnalysisService:
         if not self.ai.enabled:
             res = self.ai.analyze(inp)  # DESABILITADA: não grava (não houve consulta)
             return Outcome(self._transient(row, inp, digest, res), False)
-        self.limiter.acquire()
-        res = self.ai.analyze(inp)
-        if res.status == aic.CIRCUIT_OPEN:  # nada foi enviado à API
+        if self.ai.breaker_open:  # nada será enviado: não gasta cota nem orçamento
+            return Outcome(self._transient(row, inp, digest, self.ai.analyze(inp)), False)
+        blocked, _ = self._reserve(db, inp)  # pré-cheque: custo desconhecido ou orçamento estourado ⇒ não chama
+        if blocked is not None:
+            res = AnalysisResult(status=blocked, model=self.ai.model, provider=self.ai.name,
+                                 error_message=aic.FAILURE_MESSAGES[blocked])
             return Outcome(self._transient(row, inp, digest, res), False)
-        return Outcome(self._store(db, row, inp, digest, res), False)
+        worst = self.worst_case(inp) or 0.0
+        try:
+            self.limiter.acquire()
+            res = self.ai.analyze(inp)
+            if res.status == aic.CIRCUIT_OPEN:
+                return Outcome(self._transient(row, inp, digest, res), False)
+            return Outcome(self._store(db, row, inp, digest, res), False)
+        finally:
+            self._release(worst)
 
     @staticmethod
     def _merge_missing(inp: AnalysisInput, res: AnalysisResult) -> dict[str, Any] | None:
@@ -160,9 +207,14 @@ class AnalysisService:
         return out
 
     def _build(self, row: Signal, inp: AnalysisInput, digest: str, res: AnalysisResult) -> AiAnalysis:
-        cost = estimate_cost_usd(res.served_model or res.model, res.input_tokens, res.output_tokens)
+        prices = prices_for(res.provider, res.model, self.overrides) or prices_for(
+            res.provider, res.served_model or "", self.overrides)
+        cost = estimate_cost_usd(res.model, res.input_tokens, res.output_tokens, prices) if prices else None
         return AiAnalysis(
-            signal_id=row.id, status=res.status, model=res.model, served_model=res.served_model,
+            signal_id=row.id, status=res.status, provider=res.provider, model=res.model,
+            usage_json=res.usage_raw or None,
+            price_in_per_mtok=Decimal(str(prices[0])) if prices else None,
+            price_out_per_mtok=Decimal(str(prices[1])) if prices else None, served_model=res.served_model,
             prompt_version=res.prompt_version, requested_at=datetime.now(UTC),
             data_as_of=datetime.fromisoformat(inp.data.as_of) if inp.data.as_of else None,
             input_hash=digest, input_json=inp.model_dump(mode="json"), result_json=self._merge_missing(inp, res),
@@ -181,8 +233,19 @@ class AnalysisService:
         return a
 
     def totals(self, db: Session) -> dict[str, Any]:
-        n, cost, tin, tout = db.execute(select(
-            func.count(), func.coalesce(func.sum(AiAnalysis.cost_usd), 0),
+        """Totais do fornecedor ativo + quebra por fornecedor e modelo."""
+        rows = db.execute(select(
+            AiAnalysis.provider, AiAnalysis.model, func.count(),
+            func.coalesce(func.sum(AiAnalysis.cost_usd), 0),
             func.coalesce(func.sum(AiAnalysis.input_tokens), 0), func.coalesce(func.sum(AiAnalysis.output_tokens), 0),
-        )).one()
-        return {"analyses": n, "cost_usd": float(cost), "input_tokens": int(tin), "output_tokens": int(tout)}
+        ).group_by(AiAnalysis.provider, AiAnalysis.model).order_by(AiAnalysis.provider, AiAnalysis.model)).all()
+        by_model = [{"provider": p, "model": m, "analyses": n, "cost_usd": float(c), "input_tokens": int(i),
+                     "output_tokens": int(o)} for p, m, n, c, i, o in rows]
+        mine = [r for r in by_model if r["provider"] == self.ai.name]
+        spent, today = self.spent(db)
+        remaining = None if self.budget.total_usd is None else max(0.0, round(self.budget.total_usd - spent, 6))
+        return {
+            "analyses": sum(r["analyses"] for r in mine), "cost_usd": spent,
+            "input_tokens": sum(r["input_tokens"] for r in mine), "output_tokens": sum(r["output_tokens"] for r in mine),
+            "spent_today_usd": today, "remaining_usd": remaining, "by_model": by_model,
+        }

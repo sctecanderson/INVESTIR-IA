@@ -168,6 +168,9 @@ export type AnalysisStatus =
   | 'RESPOSTA_INVALIDA'
   | 'REJEITADA_POLITICA'
   | 'CIRCUITO_ABERTO'
+  | 'SALDO_INSUFICIENTE'
+  | 'ORCAMENTO_ESGOTADO'
+  | 'CUSTO_DESCONHECIDO'
   | 'ERRO';
 
 export interface SignalExplanation {
@@ -189,6 +192,7 @@ export interface SignalAnalysis {
   id: number | null;
   signalId: string;
   status: AnalysisStatus;
+  provider: 'anthropic' | 'openai';
   model: string;
   servedModel: string | null;
   promptVersion: string;

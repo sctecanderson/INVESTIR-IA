@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -12,10 +13,30 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.ai.client import AIClient
+from app.ai.provider import AnalysisProvider
 from app.config import Settings
 from app.data_providers.base import MarketDataProvider
 from app.main import create_app
+
+_LOCAL = {"127.0.0.1", "::1", "localhost", "0.0.0.0", ""}
+EXTERNAL_ATTEMPTS: list[str] = []
+
+
+@pytest.fixture(autouse=True)
+def _no_external_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Prova de que a suíte não faz chamadas externas: qualquer conexão fora do loopback falha o teste."""
+    real = socket.socket.connect
+
+    def guard(self: socket.socket, address: object, *a: object, **k: object) -> object:
+        host = address[0] if isinstance(address, tuple) else None  # AF_UNIX (str) é local
+        if isinstance(host, str) and host not in _LOCAL:
+            EXTERNAL_ATTEMPTS.append(host)
+            raise AssertionError(f"chamada externa bloqueada nos testes: {host}")
+        return real(self, address, *a, **k)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(socket.socket, "connect", guard)
+    yield
+
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLES = "ai_analyses, signal_state_changes, signal_blocks, signals, data_snapshots"
@@ -57,7 +78,7 @@ def db(engine: Engine) -> Iterator[Session]:
 def make_client(db_url: str, engine: Engine) -> Iterator[Callable[..., TestClient]]:
     clients: list[TestClient] = []
 
-    def factory(provider: MarketDataProvider | None = None, ai_client: AIClient | None = None,
+    def factory(provider: MarketDataProvider | None = None, ai_client: AnalysisProvider | None = None,
                 **overrides: object) -> TestClient:
         opts: dict[str, object] = {"sim_autostart": False, "sim_controls": True} | overrides
         cfg = Settings(database_url=db_url, **opts)  # type: ignore[arg-type]

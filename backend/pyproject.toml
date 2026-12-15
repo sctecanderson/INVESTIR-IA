@@ -13,6 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+openai = ["openai>=1.40"]      # OPCIONAL: só se AI_PROVIDER=openai (ainda não instalado)
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "httpx>=0.27"]  # httpx: TestClient do FastAPI
 
 [tool.setuptools.packages.find]
@@ -36,3 +37,7 @@ known-third-party = ["alembic"]  # pacote PyPI, não a pasta ./alembic
 strict = true
 files = ["app", "scripts", "alembic"]
 exclude = ["alembic/versions"]
+
+[[tool.mypy.overrides]]
+module = ["openai"]  # dependência opcional, pode não estar instalada
+ignore_missing_imports = true

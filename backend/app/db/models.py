@@ -151,11 +151,13 @@ class AiAnalysis(Base):
     __tablename__ = "ai_analyses"
     __table_args__ = (
         Index("ix_ai_signal_requested", "signal_id", "requested_at"),
-        Index("ix_ai_input_hash", "signal_id", "input_hash", "prompt_version", "model"),
+        Index("ix_ai_input_hash", "signal_id", "provider", "input_hash", "prompt_version", "model"),
+        Index("ix_ai_provider_model", "provider", "model", "requested_at"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     signal_id: Mapped[int] = mapped_column(ForeignKey("signals.id"))
     status: Mapped[str] = mapped_column(String(24))
+    provider: Mapped[str] = mapped_column(String(16), default="anthropic", server_default="anthropic")
     model: Mapped[str] = mapped_column(String(60))  # modelo solicitado
     served_model: Mapped[str | None] = mapped_column(String(80), nullable=True)  # modelo que respondeu
     prompt_version: Mapped[str] = mapped_column(String(24))
@@ -170,5 +172,8 @@ class AiAnalysis(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
+    usage_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)  # uso como a API devolveu
+    price_in_per_mtok: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)  # preço usado no cálculo
+    price_out_per_mtok: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

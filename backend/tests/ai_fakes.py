@@ -40,3 +40,39 @@ def response(parsed: Any, stop: str = "end_turn", in_tok: int = 2200, out_tok: i
 
 def fake_sdk(outcome: Any) -> Any:
     return SimpleNamespace(messages=FakeMessages(outcome))
+
+
+# ---------- OpenAI (SDK falso: nenhum pacote `openai` é necessário) ----------
+class FakeCompletions:
+    def __init__(self, outcome: Any) -> None:
+        self.outcome, self.calls = outcome, []
+
+    def parse(self, **kw: Any) -> Any:
+        self.calls.append(kw)
+        if isinstance(self.outcome, BaseException):
+            raise self.outcome
+        return self.outcome
+
+
+def openai_response(parsed: Any, finish: str = "stop", refusal: str | None = None, in_tok: int = 1500,
+                    out_tok: int = 800, model: str = "gpt-6.1-terra") -> Any:
+    msg = SimpleNamespace(parsed=parsed, refusal=refusal)
+    return SimpleNamespace(
+        choices=[SimpleNamespace(message=msg, finish_reason=finish)], model=model,
+        usage=SimpleNamespace(prompt_tokens=in_tok, completion_tokens=out_tok),
+    )
+
+
+def fake_openai_sdk(outcome: Any) -> Any:
+    return SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions(outcome)))
+
+
+def sdk_error(name: str, bases: tuple[str, ...] = (), **attrs: Any) -> Exception:
+    """Exceção com o NOME de classe do SDK da OpenAI (o adaptador classifica por nome)."""
+    base: type = Exception
+    for b in bases:  # bases na ordem do mais genérico ao mais específico
+        base = type(b, (base,), {})
+    exc = type(name, (base,), {})("detalhe interno que não pode vazar")
+    for k, v in attrs.items():
+        setattr(exc, k, v)
+    return exc
