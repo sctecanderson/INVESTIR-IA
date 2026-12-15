@@ -3,6 +3,8 @@
 Plataforma web de inteligência de mercado para a B3 (foco: mini-índice **WIN** e mini-dólar **WDO**).
 **Versão atual: demonstração com dados 100% simulados.** Sem cotações reais, sem corretora, sem execução de ordens.
 
+> **Aviso:** projeto educacional e de pesquisa, com dados simulados. Nada aqui é recomendação, oferta ou aconselhamento de investimento, e nenhuma ordem é enviada a corretora. Resultados simulados não garantem resultados reais. Sem licença de uso definida até o responsável decidir (todos os direitos reservados).
+
 ## Estrutura
 - `frontend/` React + TypeScript (estrito) + Vite + Tailwind + Lightweight Charts
 - `backend/` Python: FastAPI + WebSocket + PostgreSQL (SQLAlchemy/Alembic), motor quantitativo, gate de dados, backtest (custos/validação)

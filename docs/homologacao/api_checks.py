@@ -1,15 +1,16 @@
 """Homologação — verificações de API e banco (integridade, idempotência, concorrência, cálculo independente).
 
-Uso: python3 docs/homologacao/api_checks.py   (API em :8010 sobre banco *_test; ver README da homologação)
+Uso: PGPASSWORD_INVESTIR=... python3 docs/homologacao/api_checks.py   (API em :8010 sobre banco *_test; ver README da homologação)
 Os cálculos abaixo são REESCRITOS aqui (Decimal) a partir da fórmula documentada, sem importar o backend.
 """
-import json, subprocess, sys, urllib.request, urllib.error, uuid
+import json, os, subprocess, sys, urllib.request, urllib.error, uuid
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal as D, ROUND_HALF_EVEN, ROUND_HALF_UP
 from pathlib import Path
 
 API = "http://127.0.0.1:8010/api/v1/journal"
-PG = "postgresql://investir:devpass_local@127.0.0.1:5432"
+# Senha só por variável de ambiente (nunca no código): export PGPASSWORD_INVESTIR=...
+PG = f"postgresql://investir:{os.environ['PGPASSWORD_INVESTIR']}@127.0.0.1:5432"
 OUT = Path(__file__).with_name("evidence-api.json")
 res: list[dict] = []
 ev: dict = {}
