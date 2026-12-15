@@ -31,6 +31,7 @@ INVALID: list[Any] = [
     0.1 + 0.2,  # 0.30000000000000004: seria arredondado em silêncio se não fosse recusado
     D("128000.12345"), D("0.00005"),
     "10000000000", "1e10", "99999999999.5",  # fora de NUMERIC(14,4)
+    "1e30", "1E+28", "1e999999999", "9" * 40, "1e-999999999",  # expoentes extremos: recusa limpa, nunca InvalidOperation
     "-1", "0", "0.0000", "NaN", "Infinity", "-Infinity", "", "abc", True, False, [], {},
 ]
 

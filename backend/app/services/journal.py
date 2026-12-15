@@ -101,10 +101,10 @@ def _price(name: str, v: Any) -> Decimal:
     d = to_decimal(v)
     if d is None or d <= 0:
         raise JournalInputError(f"{name} deve ser um preço positivo")
+    if d >= PRICE_LIMIT:  # antes do quantize: expoentes enormes estourariam o contexto Decimal (InvalidOperation)
+        raise JournalInputError(f"{name} fora do intervalo aceito")
     if d != d.quantize(PRICE_SCALE):
         raise JournalInputError(f"{name} aceita no máximo 4 casas decimais")
-    if d >= PRICE_LIMIT:
-        raise JournalInputError(f"{name} fora do intervalo aceito")
     return d
 
 
@@ -323,7 +323,12 @@ def _create_digest(symbol: Any, direction: Any, contracts: Any, planned_entry: A
                    registered_at: datetime | None, spec: ContractSpec | None, costs: JournalCosts | None) -> str:
     def dec(v: Any) -> str | None:
         d = to_decimal(v)
-        return _dstr(d) if d is not None else (None if v is None else str(v))
+        if d is None:
+            return None if v is None else str(v)
+        try:
+            return _dstr(d)
+        except ArithmeticError:  # expoente extremo: o hash usa o texto; a validação logo adiante recusa o valor
+            return str(v)
 
     return _digest({
         "op": "create", "symbol": symbol, "direction": direction, "contracts": contracts,

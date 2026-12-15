@@ -2,7 +2,7 @@
 
 Registro **manual e simulado** de operações, com trilha append-only. Não executa nem envia ordens, não tem corretora,
 rede nem IA. Este arquivo documenta o domínio puro (`app/journal/`, commit 1), a equivalência com o backtest e a persistência no
-PostgreSQL (commit 2); a API entra no commit seguinte da etapa.
+PostgreSQL (commit 2) e a API REST (commit 3). O frontend é a etapa 8.3.
 
 ## Equivalência financeira com o backtest (`backtest.costs`)
 O Diário (`app/journal/calc.py`) e o backtest (`app/backtest/costs.py`) usam **a mesma regra**:
@@ -88,3 +88,51 @@ Todo preço (entrada, stop e alvos planejados; entrada/saída de `ABERTA`, `ENCE
 
 ### Cabeçalho imutável
 O cabeçalho é escrito **uma única vez**, na criação. Abrir, encerrar, cancelar, corrigir, anotar e repetir pedidos idempotentes só **acrescentam eventos**; nenhum campo do cabeçalho é aceito como payload de evento; o modelo não tem coluna de estado; e o serviço não emite `UPDATE`/`DELETE` (o trigger também os recusaria).
+
+## API REST (etapa 8.2, commit 3)
+Prefixo `/api/v1/journal`. Só **GET** e **POST** (append-only: PUT/PATCH/DELETE respondem 405). Tudo passa por `app/services/journal.py`; as rotas não tocam o banco. Sem ordens, sem corretora, sem IA. O recurso se chama `operations` (o termo `trade` é proibido em caminhos pela guarda de segurança da API).
+
+### Endpoints
+| Método e caminho | O que faz | Sucesso |
+|---|---|---|
+| `POST /operations` | Registra (PLANEJADA) | 201 |
+| `GET /operations` | Lista com filtros e paginação | 200 |
+| `GET /operations/{id}` | Detalhe com a trilha de eventos (`asOf` opcional) | 200 |
+| `POST /operations/{id}/open` | Informa a entrada (PLANEJADA → ABERTA) | 201 |
+| `POST /operations/{id}/close` | Informa a saída (ABERTA → ENCERRADA) | 201 |
+| `POST /operations/{id}/cancel` | PLANEJADA → CANCELADA ou ABERTA → ANULADA (motivo obrigatório) | 201 |
+| `POST /operations/{id}/corrections` | Anexa CORRIGIDA ao evento ABERTA/ENCERRADA; o original permanece | 201 |
+| `POST /operations/{id}/notes` | Anexa nota (não muda o estado) | 201 |
+| `GET /stats` | Estatísticas das ENCERRADAS; `groupBy=symbol\|direction\|exitReason\|strategy` | 200 |
+| `GET /digest/weekly` | Resumo semanal ISO (`week=2026-W50`, padrão: semana atual; `symbol` opcional) | 200 |
+
+`{id}` é o identificador público (`DIA-WIN-00001`); outro formato é 422.
+
+### Contratos
+- **Entrada estrita**: campos desconhecidos são recusados; só camelCase; sem coerção de tipos (`"3"` não é contratos, `true` não é preço); textos até 500 caracteres; `occurredAt`/`registeredAt` precisam de fuso. Cabeçalho, estado, contrato e custos **não** são aceitos de fora (os custos vêm das variáveis `JOURNAL_*`).
+- **Saída**: preços e valores em R$ como **texto Decimal** (nunca `float`), horários com fuso. `mode` é sempre `SIMULADO` e o contrato sai marcado `DEMONSTRACAO_NAO_HOMOLOGADA`. Chaves do `payload` dos eventos também em camelCase.
+- As escritas devolvem `{operation, event, replayed}`; `operation.events` traz a trilha completa.
+
+### Idempotência
+Cabeçalho `Idempotency-Key` (1..80 caracteres) em qualquer POST. Mesmo pedido repetido: **200** + `Idempotent-Replayed: true` + o evento original, sem gravar de novo. Mesma chave com conteúdo diferente: **409** `IDEMPOTENCY_CONFLICT`. Sem a chave, cada POST é um pedido novo. O cabeçalho de resposta é exposto via CORS para o navegador.
+
+### Filtros (listagem e estatísticas)
+`symbol`, `state` (só na listagem), `direction`, `exitReason`, `strategy`, `start`/`end` (com fuso; `[start, end)`; vale a hora de **saída** nas encerradas e a de **registro** nas demais), `asOf` (reproduz o que era conhecido naquele instante). Listagem: `limit` 1..500 (100), `offset`, `sort=recent|oldest`. `start >= end` é 422 `INVALID_PERIOD`. Em URLs, escreva o fuso como `Z` ou `%2B03:00`.
+
+### Erros (um só formato, sem detalhes internos)
+```json
+{"error": {"code": "INVALID_TRANSITION", "message": "...", "details": [{"field": "body.contracts", "message": "..."}]}}
+```
+| Status | `code` | Quando |
+|---|---|---|
+| 404 | `OPERATION_NOT_FOUND`, `NOT_FOUND` | operação ou rota inexistente |
+| 405 | `METHOD_NOT_ALLOWED` | PUT/PATCH/DELETE ou método errado |
+| 409 | `INVALID_TRANSITION`, `IDEMPOTENCY_CONFLICT`, `CONFLICT` | transição proibida, chave reutilizada, barreira do banco |
+| 422 | `VALIDATION_ERROR`, `INVALID_INPUT`, `INVALID_PERIOD` | contrato de entrada, regra do domínio (4 casas, lado do stop, horário futuro...), período |
+| 503 | `DATABASE_UNAVAILABLE` | banco fora do ar |
+| 500 | `INTERNAL_ERROR` | falha inesperada: mensagem fixa; o detalhe fica só no log do servidor |
+
+Só as rotas do Diário usam este formato; o restante da API mantém o seu (`{"detail": ...}`).
+
+### Concorrência
+Valem as garantias do serviço, agora provadas por HTTP: oito fechamentos simultâneos geram um 201 e sete 409; a mesma chave em paralelo gera um evento e os demais recebem 200 de repetição; fechar × cancelar deixa um único terminal.

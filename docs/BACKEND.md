@@ -28,6 +28,8 @@ npm run dev:mock                       # alternativa: dados 100% locais, sem bac
 | GET/POST | `/simulation`, `/simulation/advance`, `/simulation/stall`, `/simulation/reset` | Controle do simulador — **só com `SIM_CONTROLS=true`** |
 | WS | `/ws/stream` | `hello`, `tick`, `signal`, `blocked`, `data_status`; valida `Origin` |
 
+| GET/POST | `/journal/operations...`, `/journal/stats`, `/journal/digest/weekly` | **Diário de Operações** (registro manual e simulado, append-only, idempotente). Contratos, erros e filtros em [`JOURNAL.md`](JOURNAL.md#api-rest-etapa-82-commit-3) |
+
 Não existe rota de ordens nem de corretora (teste `test_no_order_or_broker_routes_exist`).
 
 ## Banco (Alembic `0001`)

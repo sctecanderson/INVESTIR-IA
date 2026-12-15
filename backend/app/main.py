@@ -9,6 +9,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai.provider import AnalysisProvider
+from app.api import journal_errors
+from app.api.journal_routes import router as journal_router
 from app.api.routes import VERSION, router
 from app.api.ws import Hub
 from app.config import Settings
@@ -41,13 +43,16 @@ def create_app(
     app = FastAPI(title="Dinho INVESTIR-IA API", version=VERSION, lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware, allow_origins=list(cfg.cors_origins), allow_methods=["GET", "POST"], allow_headers=["*"],
+        expose_headers=["Idempotent-Replayed"],  # o navegador só lê este cabeçalho (Diário) se for exposto
     )
     app.state.runner = runner
     ai = ai_client or make_provider(cfg)
     app.state.ai = AnalysisService(runner, ai, cfg.ai_max_per_minute, budget_for(cfg), price_overrides(cfg),
                                  cfg.ai_store_rejected, cfg.ai_rejected_retention_days)
     app.state.hub = Hub()
+    journal_errors.install(app)
     app.include_router(router)
+    app.include_router(journal_router)
     return app
 
 
