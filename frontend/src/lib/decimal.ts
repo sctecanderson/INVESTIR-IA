@@ -65,3 +65,14 @@ export function fmtRatioPct(s: string | null | undefined, places = 1): string {
   const shifted = `${i}${f.slice(0, 2).padEnd(2, '0')}.${f.slice(2)}`.replace(/^0+(?=\d)/, '');
   return `${fmtDecimal(`${neg ? '-' : ''}${shifted.endsWith('.') ? shifted.slice(0, -1) : shifted}`, { min: places, max: places })}%`;
 }
+
+/** Igualdade numérica de Decimais textuais (ignora zeros à direita: "5000" = "5000.0000"). */
+export function decEq(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b || !DEC.test(a) || !DEC.test(b)) return false;
+  const norm = (x: string) => {
+    const [i = '0', f = ''] = x.split('.');
+    const fr = f.replace(/0+$/, '');
+    return `${i.replace(/^0+(?=\d)/, '')}${fr ? `.${fr}` : ''}`;
+  };
+  return norm(a) === norm(b);
+}

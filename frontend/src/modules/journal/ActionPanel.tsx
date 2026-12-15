@@ -7,7 +7,7 @@ import {
   type Operation,
   type WriteResult,
 } from '@/domain/journal';
-import { parseDecimalInput } from '@/lib/decimal';
+import { decEq, fmtDecimal, parseDecimalInput } from '@/lib/decimal';
 import { localToOffsetIso } from './labels';
 import { ApiErrorBox, Field, btnCls, btnPrimaryCls, inputCls } from './ui';
 import { useWrite } from './useWrite';
@@ -37,7 +37,8 @@ export function ActionPanel({
 }) {
   const id = op.header.publicId;
   const [price, setPrice] = useState('');
-  const [reason, setReason] = useState<ExitReason>('ALVO');
+  // Encerrar exige um motivo (padrão ALVO). Em CORREÇÃO o padrão é '' = manter o atual: nada é enviado.
+  const [reason, setReason] = useState<ExitReason | ''>(kind === 'close' ? 'ALVO' : '');
   const [text, setText] = useState('');
   const [localErr, setLocalErr] = useState<string | null>(null);
   const [when, setWhen] = useState('');
@@ -64,6 +65,7 @@ export function ActionPanel({
         const body = { entryPrice: p, ...(occurredAt && { occurredAt }) };
         return void w.run(sig(body), (k) => api.open(id, body, k));
       }
+      if (!reason) return setLocalErr('Informe o motivo de saída.');
       const body = { exitPrice: p, exitReason: reason, ...(occurredAt && { occurredAt }) };
       return void w.run(sig(body), (k) => api.close(id, body, k));
     }
@@ -83,17 +85,25 @@ export function ActionPanel({
         eventId: correcting.id,
         reason: text.trim(),
       };
+      // Só entram no corpo os campos que o usuário de fato quer ALTERAR (diferentes do valor vigente).
       if (correcting.type === 'ABERTA') {
         const p = parseDecimalInput(price);
         if (p === null) return setLocalErr(PRICE_ERR);
-        body.entryPrice = p;
+        if (!decEq(p, op.entryPrice)) body.entryPrice = p;
       } else {
         if (price.trim()) {
           const p = parseDecimalInput(price);
           if (p === null) return setLocalErr(PRICE_ERR);
-          body.exitPrice = p;
+          if (!decEq(p, op.exitPrice)) body.exitPrice = p;
         }
-        if (reason) body.exitReason = reason;
+        if (reason && reason !== op.exitReason) body.exitReason = reason;
+      }
+      if (
+        body.entryPrice === undefined &&
+        body.exitPrice === undefined &&
+        body.exitReason === undefined
+      ) {
+        return setLocalErr('Altere ao menos um campo: o valor informado é igual ao atual.');
       }
       return void w.run(sig(body), (k) => api.correct(id, body, k));
     }
@@ -140,7 +150,7 @@ export function ActionPanel({
               kind === 'open' || correcting?.type === 'ABERTA'
                 ? 'Preço de entrada'
                 : correcting
-                  ? 'Novo preço de saída (opcional)'
+                  ? `Novo preço de saída (opcional; atual ${fmtDecimal(op.exitPrice, { min: 0 })})`
                   : 'Preço de saída'
             }
           >
@@ -171,8 +181,9 @@ export function ActionPanel({
             <select
               className={inputCls}
               value={reason}
-              onChange={(e) => setReason(e.target.value as ExitReason)}
+              onChange={(e) => setReason(e.target.value as ExitReason | '')}
             >
+              {correcting && <option value="">Manter atual ({op.exitReason ?? '—'})</option>}
               {EXIT_REASONS.map((r) => (
                 <option key={r}>{r}</option>
               ))}

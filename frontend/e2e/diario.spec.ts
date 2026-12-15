@@ -214,3 +214,105 @@ test('captura mobile (somente com E2E_SCREENSHOTS=1)', async ({ browser }) => {
   await shot(p, '06-mobile');
   await ctx.close();
 });
+
+/* ---------- F1: correções enviam só o que mudou; originais preservados ---------- */
+const apiOp = async (page: Page, id: string) =>
+  (await (await page.request.get(`/api/v1/journal/operations/${id}`)).json()) as {
+    header: Record<string, unknown>;
+    state: string;
+    entryPrice: string;
+    exitPrice: string;
+    exitReason: string;
+    events: {
+      id: number;
+      type: string;
+      payload: Record<string, string>;
+      corrects: number | null;
+    }[];
+  };
+
+async function registerOpenClose(page: Page, exitReason: 'MANUAL' | 'STOP') {
+  await page.goto('/diario');
+  await page.getByRole('button', { name: /Nova operação/ }).click();
+  const f = page.getByRole('form', { name: 'Registrar operação' });
+  await f.getByLabel('Contratos').fill('2');
+  await f.getByLabel(/Entrada planejada/).fill('128000');
+  await f.getByLabel(/Stop planejado/).fill('127900');
+  await f.getByLabel(/Alvos/).fill('128200 128300');
+  await f.getByLabel(/Estratégia/).fill('Regressão F1');
+  await f.getByRole('button', { name: 'Registrar operação' }).click();
+  await expect(page.getByLabel('Ações disponíveis')).toBeVisible();
+  await pause(page);
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  const fo = page.getByRole('form', { name: 'Abrir operação' });
+  await fo.getByLabel('Preço de entrada').fill('128000');
+  await fo.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/evento ABERTA registrado/)).toBeVisible();
+  await pause(page);
+  await page.getByRole('button', { name: 'Encerrar', exact: true }).click();
+  const fc = page.getByRole('form', { name: 'Encerrar operação' });
+  await fc.getByLabel('Preço de saída').fill('128150');
+  await fc.getByLabel('Motivo de saída').selectOption(exitReason);
+  await fc.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/evento ENCERRADA registrado/)).toBeVisible();
+}
+
+test('F1: corrigir só o preço de saída NÃO altera o motivo (MANUAL permanece)', async ({
+  page,
+}) => {
+  await registerOpenClose(page, 'MANUAL');
+  const before = await apiOp(page, 'DIA-WIN-00001');
+  expect(before.exitReason).toBe('MANUAL');
+
+  const trail = page.getByRole('region', { name: 'Trilha de eventos' });
+  await trail
+    .getByRole('listitem')
+    .filter({ hasText: 'Encerrada' })
+    .getByRole('button', { name: 'Corrigir' })
+    .click();
+  const f = page.getByRole('form', { name: /Corrigir evento de encerramento/ });
+  await expect(f.getByLabel('Motivo de saída')).toHaveValue(''); // "Manter atual (MANUAL)"
+  await f.getByLabel(/Novo preço de saída/).fill('128140');
+  await f.getByLabel(/Motivo \(obrigatório/).fill('Saída digitada errada.');
+  await f.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/evento CORRIGIDA registrado/)).toBeVisible();
+
+  const after = await apiOp(page, 'DIA-WIN-00001');
+  const corr = after.events.find((e) => e.type === 'CORRIGIDA')!;
+  expect(corr.payload).toEqual({ exitPrice: '128140' }); // nada além do preço
+  expect(after.exitReason).toBe('MANUAL');
+  expect(after.exitPrice).toBe('128140');
+  await expect(dd(page, 'Motivo de saída')).toHaveText('MANUAL');
+  // eventos originais preservados e cabeçalho intacto
+  expect(after.events.slice(0, before.events.length)).toEqual(before.events);
+  expect(after.header).toEqual(before.header);
+});
+
+test('F1: corrigir só a entrada não altera stop, alvos nem demais campos do plano', async ({
+  page,
+}) => {
+  await registerOpenClose(page, 'STOP');
+  const before = await apiOp(page, 'DIA-WIN-00001');
+  const trail = page.getByRole('region', { name: 'Trilha de eventos' });
+  await trail
+    .getByRole('listitem')
+    .filter({ hasText: 'Aberta' })
+    .getByRole('button', { name: 'Corrigir' })
+    .click();
+  const f = page.getByRole('form', { name: /Corrigir evento de abertura/ });
+  await f.getByLabel('Preço de entrada').fill('127990');
+  await f.getByLabel(/Motivo \(obrigatório/).fill('Entrada digitada errada.');
+  await f.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/evento CORRIGIDA registrado/)).toBeVisible();
+
+  const after = await apiOp(page, 'DIA-WIN-00001');
+  const corr = after.events.find((e) => e.type === 'CORRIGIDA')!;
+  expect(corr.payload).toEqual({ entryPrice: '127990' });
+  expect(after.entryPrice).toBe('127990');
+  expect(after.exitPrice).toBe(before.exitPrice);
+  expect(after.exitReason).toBe('STOP');
+  expect(after.header).toEqual(before.header); // stop 127900, alvos e estratégia intactos
+  expect(after.events.slice(0, before.events.length)).toEqual(before.events);
+  await expect(dd(page, 'Stop planejado')).toHaveText('127.900');
+  await expect(dd(page, 'Alvos')).toHaveText('128.200 · 128.300');
+});

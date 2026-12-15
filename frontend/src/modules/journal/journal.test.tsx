@@ -511,3 +511,138 @@ describe('Diário — occurredAt opcional', () => {
     expect(s.calls.filter((c) => c.method === 'POST')[1]!.body).toEqual({ entryPrice: '128001' });
   });
 });
+
+/* ---- F1: correções enviam SOMENTE os campos alterados ---- */
+const EV = (id: number, type: string, payload: Record<string, unknown>) => ({
+  id,
+  type,
+  occurredAt: '2026-12-15T13:00:00Z',
+  recordedAt: '2026-12-15T13:00:00Z',
+  payload,
+  corrects: null,
+  reason: null,
+});
+const CLOSED_MANUAL = op({
+  state: 'ENCERRADA',
+  allowedEvents: ['NOTA', 'CORRIGIDA'],
+  inPnl: true,
+  entryPrice: '128000.0000',
+  exitPrice: '128150.0000',
+  exitReason: 'MANUAL',
+  events: [
+    EV(1, 'REGISTRADA', {}),
+    EV(2, 'ABERTA', { entryPrice: '128000' }),
+    EV(3, 'ENCERRADA', { exitPrice: '128150', exitReason: 'MANUAL' }),
+  ],
+});
+
+async function startCorrection(ops: Operation[], eventLabel: 'Aberta' | 'Encerrada') {
+  const s = server(ops);
+  renderPage(s.api);
+  await userEvent.click(await screen.findByRole('button', { name: /Ver detalhes/ }));
+  const trail = await screen.findByRole('region', { name: 'Trilha de eventos' });
+  const item = within(trail)
+    .getAllByRole('listitem')
+    .find((li) => li.textContent?.startsWith(eventLabel))!;
+  await userEvent.click(within(item).getByRole('button', { name: 'Corrigir' }));
+  const form = screen.getByRole('form', { name: /Corrigir evento/ });
+  const submit = async (motivo = 'Digitei errado.') => {
+    if (motivo) await userEvent.type(within(form).getByLabelText(/Motivo \(obrigatório/), motivo);
+    await userEvent.click(within(form).getByRole('button', { name: 'Confirmar' }));
+  };
+  const post = () => s.calls.filter((c) => c.method === 'POST');
+  return { s, form, submit, post };
+}
+
+describe('F1 — correção envia apenas o que mudou', () => {
+  it('REGRESSÃO: corrigir só o preço de saída NÃO altera o motivo (MANUAL não vira ALVO)', async () => {
+    const { form, submit, post } = await startCorrection([CLOSED_MANUAL], 'Encerrada');
+    expect(within(form).getByLabelText('Motivo de saída')).toHaveValue(''); // "Manter atual (MANUAL)"
+    expect(within(form).getByRole('option', { name: 'Manter atual (MANUAL)' })).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText(/Novo preço de saída/), '128140');
+    await submit();
+    await waitFor(() => expect(post()).toHaveLength(1));
+    expect(post()[0]!.path).toBe('/operations/DIA-WIN-00001/corrections');
+    expect(post()[0]!.body).toEqual({ eventId: 3, reason: 'Digitei errado.', exitPrice: '128140' });
+    expect(post()[0]!.body).not.toHaveProperty('exitReason');
+  });
+
+  it('corrigir só o motivo de saída não envia preço', async () => {
+    const { form, submit, post } = await startCorrection([CLOSED_MANUAL], 'Encerrada');
+    await userEvent.selectOptions(within(form).getByLabelText('Motivo de saída'), 'STOP');
+    await submit();
+    await waitFor(() => expect(post()).toHaveLength(1));
+    expect(post()[0]!.body).toEqual({ eventId: 3, reason: 'Digitei errado.', exitReason: 'STOP' });
+  });
+
+  it('corrigir preço e motivo juntos envia os dois', async () => {
+    const { form, submit, post } = await startCorrection([CLOSED_MANUAL], 'Encerrada');
+    await userEvent.type(within(form).getByLabelText(/Novo preço de saída/), '128140,5');
+    await userEvent.selectOptions(within(form).getByLabelText('Motivo de saída'), 'ALVO');
+    await submit();
+    await waitFor(() => expect(post()).toHaveLength(1));
+    expect(post()[0]!.body).toEqual({
+      eventId: 3,
+      reason: 'Digitei errado.',
+      exitPrice: '128140.5',
+      exitReason: 'ALVO',
+    });
+  });
+
+  it('corrigir só a entrada envia apenas entryPrice (sem stop, alvo ou outros campos)', async () => {
+    const { form, submit, post } = await startCorrection([OPEN], 'Aberta');
+    await userEvent.type(within(form).getByLabelText('Preço de entrada'), '127990');
+    await submit();
+    await waitFor(() => expect(post()).toHaveLength(1));
+    expect(post()[0]!.body).toEqual({
+      eventId: 2,
+      reason: 'Digitei errado.',
+      entryPrice: '127990',
+    });
+    expect(Object.keys(post()[0]!.body as object).sort()).toEqual([
+      'entryPrice',
+      'eventId',
+      'reason',
+    ]);
+  });
+
+  it('valor igual ao atual não conta como alteração: nada é enviado', async () => {
+    const { form, submit, post } = await startCorrection([CLOSED_MANUAL], 'Encerrada');
+    await userEvent.type(within(form).getByLabelText(/Novo preço de saída/), '128150');
+    await submit();
+    expect(within(form).getByRole('alert')).toHaveTextContent(/igual ao atual/);
+    expect(post()).toHaveLength(0);
+  });
+
+  it('preço igual ao atual + motivo alterado: só o motivo é enviado', async () => {
+    const { form, submit, post } = await startCorrection([CLOSED_MANUAL], 'Encerrada');
+    await userEvent.type(within(form).getByLabelText(/Novo preço de saída/), '128150');
+    await userEvent.selectOptions(within(form).getByLabelText('Motivo de saída'), 'STOP');
+    await submit();
+    await waitFor(() => expect(post()).toHaveLength(1));
+    expect(post()[0]!.body).toEqual({ eventId: 3, reason: 'Digitei errado.', exitReason: 'STOP' });
+  });
+
+  it('o motivo da correção continua obrigatório (contrato existente)', async () => {
+    const { form, submit, post } = await startCorrection([CLOSED_MANUAL], 'Encerrada');
+    await userEvent.type(within(form).getByLabelText(/Novo preço de saída/), '128140');
+    await submit('');
+    expect(within(form).getByRole('alert')).toHaveTextContent('Informe o motivo da correção.');
+    expect(post()).toHaveLength(0);
+  });
+
+  it('encerrar (não é correção) continua exigindo e enviando o motivo de saída', async () => {
+    const s = server([OPEN]);
+    renderPage(s.api);
+    await userEvent.click(await screen.findByRole('button', { name: /Ver detalhes/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Encerrar' }));
+    const form = screen.getByRole('form', { name: 'Encerrar operação' });
+    await userEvent.type(within(form).getByLabelText('Preço de saída'), '128100');
+    await userEvent.click(within(form).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(s.calls.some((c) => c.method === 'POST')).toBe(true));
+    expect(s.calls.find((c) => c.method === 'POST')!.body).toEqual({
+      exitPrice: '128100',
+      exitReason: 'ALVO',
+    });
+  });
+});
