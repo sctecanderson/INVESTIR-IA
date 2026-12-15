@@ -7,7 +7,8 @@ import type { Operation, WriteResult } from '@/domain/journal';
 import { fmtDecimal } from '@/lib/decimal';
 import { fmtDateTime } from '@/lib/format';
 import { ActionPanel, type ActionKind } from './ActionPanel';
-import { EVENT_LABEL, PAYLOAD_LABEL, WARNING_LABEL } from './labels';
+import { EventTrail } from './EventTrail';
+import { WARNING_LABEL } from './labels';
 import { Money, StateBadge, btnCls } from './ui';
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -17,15 +18,6 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
       <dd className="num text-right">{children}</dd>
     </div>
   );
-}
-
-function payloadText(k: string, v: unknown): string {
-  const label = PAYLOAD_LABEL[k] ?? k;
-  const s =
-    typeof v === 'string' && /^\d+(\.\d+)?$/.test(v) && k.endsWith('Price')
-      ? fmtDecimal(v, { min: 0 })
-      : String(v);
-  return `${label}: ${s}`;
 }
 
 /** Detalhe de uma operação: cabeçalho imutável, resultado calculado pela API e trilha de eventos. */
@@ -200,45 +192,11 @@ export function OperationDetail({
 
               <section aria-label="Trilha de eventos">
                 <h3 className="mb-2 text-sm font-semibold">Trilha de eventos</h3>
-                <ol className="space-y-2">
-                  {(op.events ?? []).map((ev) => (
-                    <li
-                      key={ev.id}
-                      className="rounded border border-line/70 bg-elevated/40 p-2 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-medium">
-                          {EVENT_LABEL[ev.type] ?? ev.type}
-                          {ev.corrects !== null && (
-                            <span className="ml-2 text-xs text-subtle">
-                              corrige evento #{ev.corrects}
-                            </span>
-                          )}
-                        </span>
-                        <span className="num text-xs text-subtle">
-                          {fmtDateTime(ev.occurredAt)} · registrado {fmtDateTime(ev.recordedAt)}
-                        </span>
-                      </div>
-                      {Object.keys(ev.payload).length > 0 && (
-                        <p className="num mt-1 text-xs text-subtle">
-                          {Object.entries(ev.payload)
-                            .map(([k, v]) => payloadText(k, v))
-                            .join(' · ')}
-                        </p>
-                      )}
-                      {ev.reason && <p className="mt-1 text-xs">Motivo: {ev.reason}</p>}
-                      {allowed.has('CORRIGIDA') &&
-                        (ev.type === 'ABERTA' || ev.type === 'ENCERRADA') && (
-                          <button
-                            className={`${btnCls} mt-2`}
-                            onClick={() => setAction({ correct: ev })}
-                          >
-                            Corrigir
-                          </button>
-                        )}
-                    </li>
-                  ))}
-                </ol>
+                <EventTrail
+                  events={op.events ?? []}
+                  canCorrect={allowed.has('CORRIGIDA')}
+                  onCorrect={(ev) => setAction({ correct: ev })}
+                />
               </section>
             </div>
           );

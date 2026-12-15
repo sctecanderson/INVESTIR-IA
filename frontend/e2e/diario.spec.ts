@@ -12,8 +12,18 @@ import { resetJournal } from './db';
 const SHOTS = process.env.E2E_SCREENSHOTS === '1';
 test.use({ deviceScaleFactor: SHOTS ? 2 : 1 });
 
+/** A página rola dentro de <main>: amplia o viewport até a altura do conteúdo para capturar tudo. */
 async function shot(page: Page, name: string) {
-  if (SHOTS) await page.screenshot({ path: `../docs/img-8-3/${name}.png`, fullPage: true });
+  if (!SHOTS) return;
+  const vp = page.viewportSize()!;
+  const h = await page.evaluate(() => {
+    const m = document.querySelector('main')!;
+    return Math.ceil(m.getBoundingClientRect().top + m.scrollHeight + 8);
+  });
+  await page.setViewportSize({ width: vp.width, height: Math.max(vp.height, h) });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: `../docs/img-8-3/${name}.png` });
+  await page.setViewportSize(vp);
 }
 
 /** Agora em Brasília (UTC-3) no formato de <input type="datetime-local"> com segundos. */
@@ -315,4 +325,46 @@ test('F1: corrigir só a entrada não altera stop, alvos nem demais campos do pl
   expect(after.events.slice(0, before.events.length)).toEqual(before.events);
   await expect(dd(page, 'Stop planejado')).toHaveText('127.900');
   await expect(dd(page, 'Alvos')).toHaveText('128.200 · 128.300');
+});
+
+/* ---------- F4: auditoria visual da trilha, antes e depois da correção ---------- */
+test('F4: trilha marca o evento corrigido, o corretor e o motivo; originais seguem visíveis', async ({
+  page,
+}) => {
+  await registerOpenClose(page, 'MANUAL');
+  const trail = page.getByRole('region', { name: 'Trilha de eventos' });
+  const closed = trail.getByRole('listitem').filter({ hasText: 'Encerrada' });
+
+  // ANTES: sem marcas de correção; números dos eventos visíveis
+  await expect(trail.getByText('Corrigido', { exact: true })).toHaveCount(0);
+  await expect(closed).toContainText('#3');
+  await expect(closed).toContainText('Preço de saída: 128.150');
+  await shot(page, 'F4-trilha-antes');
+
+  await closed.getByRole('button', { name: 'Corrigir' }).click();
+  const f = page.getByRole('form', { name: /Corrigir evento de encerramento/ });
+  await f.getByLabel(/Novo preço de saída/).fill('128140');
+  await f.getByLabel(/Motivo \(obrigatório/).fill('Saída digitada errada.');
+  await f.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(page.getByText(/evento CORRIGIDA registrado/)).toBeVisible();
+
+  // DEPOIS: ids vindos da API
+  const op = await apiOp(page, 'DIA-WIN-00001');
+  const original = op.events.find((e) => e.type === 'ENCERRADA')!;
+  const correction = op.events.find((e) => e.type === 'CORRIGIDA')!;
+  expect(correction.corrects).toBe(original.id);
+
+  const origLi = trail.locator(`li[data-event-id="${original.id}"]`);
+  const corrLi = trail.locator(`li[data-event-id="${correction.id}"]`);
+  await expect(origLi.getByText('Corrigido', { exact: true })).toBeVisible();
+  await expect(origLi).toContainText(`Corrigido pelo evento #${correction.id}`);
+  await expect(origLi).toContainText('motivo: Saída digitada errada.');
+  await expect(origLi).toContainText('Preço de saída: 128.150'); // original intacto e visível
+  await expect(origLi).toContainText('Motivo de saída: MANUAL');
+  await expect(corrLi).toContainText(`Corrige o evento #${original.id} (Encerrada)`);
+  await expect(corrLi).toContainText('128.150 → 128.140');
+  await expect(corrLi).toContainText('Motivo: Saída digitada errada.');
+  await expect(corrLi).not.toContainText('Motivo de saída'); // não foi alterado
+  await expect(trail.getByText('Corrigido', { exact: true })).toHaveCount(1);
+  await shot(page, 'F4-trilha-depois');
 });
