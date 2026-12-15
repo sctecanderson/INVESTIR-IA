@@ -73,6 +73,7 @@ export function JournalPage() {
         : `${r.operation.header.publicId}: evento ${r.event.type} registrado.`,
     );
   }, []);
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const created = useCallback(
     (r: WriteResult) => {
       changed(r);
@@ -126,6 +127,7 @@ export function JournalPage() {
               id={selected}
               version={version}
               onChanged={changed}
+              onRefresh={refresh}
               onClose={() => setSelected(null)}
             />
           )}

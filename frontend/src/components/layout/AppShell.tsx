@@ -5,17 +5,24 @@ import { cx } from '@/components/ui/primitives';
 import { BRAND_ICON, NAV } from './nav';
 import { LiveBanner } from './LiveBanner';
 
-export function DataSourceBanner() {
+export function DataSourceBanner({ variant = 'demo' }: { variant?: 'demo' | 'journal' }) {
   return (
     <div
       role="note"
       className="flex items-center justify-center gap-2 border-b border-warn/40 bg-warn/10 px-3 py-1.5 text-center text-xs text-[#FBBF24]"
     >
       <FlaskConical className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span>
-        <strong>DADOS FICTÍCIOS</strong> — ambiente de demonstração. Nenhuma cotação real e nenhuma
-        ordem é enviada.
-      </span>
+      {variant === 'journal' ? (
+        <span>
+          <strong>REGISTRO MANUAL E SIMULADO</strong> — operações digitadas por você, sem corretora
+          e sem envio de ordens. Os indicadores vêm apenas dos seus registros.
+        </span>
+      ) : (
+        <span>
+          <strong>DADOS FICTÍCIOS</strong> — ambiente de demonstração. Nenhuma cotação real e
+          nenhuma ordem é enviada.
+        </span>
+      )}
     </div>
   );
 }
@@ -51,7 +58,7 @@ export function AppShell() {
 
   return (
     <div className="flex h-full flex-col">
-      <DataSourceBanner />
+      <DataSourceBanner variant={pathname === '/diario' ? 'journal' : 'demo'} />
       <LiveBanner />
       <div className="flex min-h-0 flex-1">
         {/* Sidebar fixa: ícones no tablet, completa no desktop */}

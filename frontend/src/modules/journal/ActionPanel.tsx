@@ -8,6 +8,7 @@ import {
   type WriteResult,
 } from '@/domain/journal';
 import { parseDecimalInput } from '@/lib/decimal';
+import { localToOffsetIso } from './labels';
 import { ApiErrorBox, Field, btnCls, btnPrimaryCls, inputCls } from './ui';
 import { useWrite } from './useWrite';
 
@@ -24,12 +25,14 @@ export function ActionPanel({
   op,
   kind,
   onDone,
+  onConflict,
   onClose,
 }: {
   api: JournalApi;
   op: Operation;
   kind: ActionKind;
   onDone: (r: WriteResult) => void;
+  onConflict: () => void;
   onClose: () => void;
 }) {
   const id = op.header.publicId;
@@ -37,7 +40,8 @@ export function ActionPanel({
   const [reason, setReason] = useState<ExitReason>('ALVO');
   const [text, setText] = useState('');
   const [localErr, setLocalErr] = useState<string | null>(null);
-  const w = useWrite(onDone);
+  const [when, setWhen] = useState('');
+  const w = useWrite(onDone, onConflict);
 
   const correcting = typeof kind === 'object' ? kind.correct : null;
   const annul = kind === 'cancel' && op.state === 'ABERTA';
@@ -50,11 +54,17 @@ export function ActionPanel({
     if (kind === 'open' || kind === 'close') {
       const p = parseDecimalInput(price);
       if (p === null) return setLocalErr(PRICE_ERR);
+      let occurredAt: string | undefined;
+      if (when.trim()) {
+        const iso = localToOffsetIso(when);
+        if (iso === null) return setLocalErr('Data e hora inválidas.');
+        occurredAt = iso;
+      }
       if (kind === 'open') {
-        const body = { entryPrice: p };
+        const body = { entryPrice: p, ...(occurredAt && { occurredAt }) };
         return void w.run(sig(body), (k) => api.open(id, body, k));
       }
-      const body = { exitPrice: p, exitReason: reason };
+      const body = { exitPrice: p, exitReason: reason, ...(occurredAt && { occurredAt }) };
       return void w.run(sig(body), (k) => api.close(id, body, k));
     }
     if (kind === 'cancel') {
@@ -139,6 +149,19 @@ export function ActionPanel({
               inputMode="decimal"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
+            />
+          </Field>
+        )}
+        {(kind === 'open' || kind === 'close') && (
+          <Field
+            label={`Ocorreu em (opcional) — ${kind === 'open' ? 'abertura' : 'encerramento'}`}
+            hint="Horário de Brasília (UTC-3). Em branco = agora."
+          >
+            <input
+              type="datetime-local"
+              className={inputCls}
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
             />
           </Field>
         )}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, Card } from '@/components/ui/primitives';
 import type { JournalApi } from '@/data/api/JournalApi';
@@ -34,16 +34,24 @@ export function OperationDetail({
   id,
   version,
   onChanged,
+  onRefresh,
   onClose,
 }: {
   api: JournalApi;
   id: string;
   version: number;
   onChanged: (r: WriteResult) => void;
+  onRefresh: () => void;
   onClose: () => void;
 }) {
   const state = useAsync(() => api.getOperation(id), [api, id], [version]);
   const [action, setAction] = useState<ActionKind | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const onConflict = useCallback(() => {
+    setAction(null);
+    setConflict(true);
+    onRefresh();
+  }, [onRefresh]);
 
   return (
     <Card
@@ -60,6 +68,7 @@ export function OperationDetail({
           const allowed = new Set(op.allowedEvents);
           const done = (r: WriteResult) => {
             setAction(null);
+            setConflict(false);
             onChanged(r);
           };
           return (
@@ -143,6 +152,17 @@ export function OperationDetail({
                 {fmtDecimal(h.contract.tick, { min: 0 })}).
               </p>
 
+              {conflict && (
+                <p
+                  role="alert"
+                  className="rounded border border-warn/50 bg-warn/10 p-2 text-xs text-[#FBBF24]"
+                >
+                  A operação mudou de estado desde a última leitura (outra aba ou sessão). Os dados
+                  foram recarregados e as ações abaixo refletem o estado atual; a ação não foi
+                  aplicada.
+                </p>
+              )}
+
               <div className="flex flex-wrap gap-2" aria-label="Ações disponíveis">
                 {allowed.has('ABERTA') && (
                   <button className={btnCls} onClick={() => setAction('open')}>
@@ -173,6 +193,7 @@ export function OperationDetail({
                   op={op}
                   kind={action}
                   onDone={done}
+                  onConflict={onConflict}
                   onClose={() => setAction(null)}
                 />
               )}

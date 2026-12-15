@@ -28,7 +28,9 @@ describe('navegação', () => {
   it.each(NAV)('abre o módulo $label', async ({ to, label }) => {
     renderApp(to);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getAllByRole('note')[0]).toHaveTextContent(/DADOS FICTÍCIOS/);
+    expect(screen.getAllByRole('note')[0]).toHaveTextContent(
+      to === '/diario' ? /REGISTRO MANUAL E SIMULADO/ : /DADOS FICTÍCIOS/,
+    );
     const nav = screen.getByRole('navigation', { name: 'Módulos' });
     expect(within(nav).getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
   });

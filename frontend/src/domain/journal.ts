@@ -201,10 +201,13 @@ export interface CreateBody {
 }
 export interface OpenBody {
   entryPrice: Dec;
+  /** Instante real (ISO com fuso). Omitido = relógio do servidor. */
+  occurredAt?: string;
 }
 export interface CloseBody {
   exitPrice: Dec;
   exitReason: ExitReason;
+  occurredAt?: string;
 }
 export interface CancelBody {
   reason: string;

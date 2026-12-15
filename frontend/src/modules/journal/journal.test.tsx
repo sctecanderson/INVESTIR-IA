@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { JournalApi } from '@/data/api/JournalApi';
 import type { Operation, Stats } from '@/domain/journal';
+import { localToOffsetIso } from './labels';
 import { JournalApiProvider } from './context';
 import { JournalPage } from './JournalPage';
 
@@ -145,7 +146,10 @@ interface Call {
   key: string | null;
 }
 
-function server(ops: Operation[], opts: { failWrites?: number; stats?: Stats } = {}) {
+function server(
+  ops: Operation[],
+  opts: { failWrites?: number; stats?: Stats; conflictTo?: Operation } = {},
+) {
   const calls: Call[] = [];
   let fails = opts.failWrites ?? 0;
   const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -162,6 +166,12 @@ function server(ops: Operation[], opts: { failWrites?: number; stats?: Stats } =
     });
     const ok = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s });
     if (method === 'POST') {
+      if (opts.conflictTo) {
+        const c = opts.conflictTo;
+        opts.conflictTo = undefined;
+        ops[ops.findIndex((o) => o.header.publicId === c.header.publicId)] = c;
+        return ok({ error: { code: 'INVALID_TRANSITION', message: 'Transição inválida.' } }, 409);
+      }
       if (fails > 0) {
         fails--;
         return ok({ error: { code: 'DATABASE_UNAVAILABLE', message: 'Banco indisponível.' } }, 503);
@@ -436,5 +446,68 @@ describe('Diário — apresentação de módulos', () => {
       expect(el.querySelector('.text-\\[\\#4ADE80\\]')).toBeNull();
     }
     expect(loss).toHaveTextContent('R$ 19,80');
+  });
+});
+
+describe('Diário — conflito de estado (409)', () => {
+  it('recarrega a operação, avisa e atualiza as ações conforme o allowedEvents mais recente', async () => {
+    // operação concorrente encerrou DIA-WIN-00001 em outra aba
+    const closedElsewhere = op({
+      id: 'DIA-WIN-00001',
+      state: 'ENCERRADA',
+      allowedEvents: ['NOTA', 'CORRIGIDA'],
+      exitPrice: '128100.0000',
+      exitReason: 'ALVO',
+    });
+    const s2 = server([OPEN], { conflictTo: closedElsewhere });
+    renderPage(s2.api);
+    await userEvent.click(await screen.findByRole('button', { name: /Ver detalhes/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Encerrar' }));
+    const form = screen.getByRole('form', { name: 'Encerrar operação' });
+    await userEvent.type(within(form).getByLabelText('Preço de saída'), '128100');
+    await userEvent.click(within(form).getByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/mudou de estado/);
+    const actions = await screen.findByLabelText('Ações disponíveis');
+    await waitFor(() => {
+      expect(within(actions).queryByRole('button', { name: 'Encerrar' })).not.toBeInTheDocument();
+    });
+    expect(within(actions).getByRole('button', { name: 'Anotar' })).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Encerrar operação' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('ENCERRADA').length).toBeGreaterThan(0);
+  });
+});
+
+describe('Diário — occurredAt opcional', () => {
+  it('converte data/hora local para ISO com fuso (-03:00) e rejeita inválidas', () => {
+    expect(localToOffsetIso('2026-12-15T10:30')).toBe('2026-12-15T10:30:00-03:00');
+    expect(localToOffsetIso('2026-12-15T10:30:15')).toBe('2026-12-15T10:30:15-03:00');
+    expect(localToOffsetIso('2026-02-31T10:30')).toBeNull();
+    expect(localToOffsetIso('2026-12-15T25:00')).toBeNull();
+    expect(localToOffsetIso('15/12/2026 10:30')).toBeNull();
+    expect(localToOffsetIso('')).toBeNull();
+  });
+
+  it('abertura e encerramento enviam occurredAt com fuso; sem preencher, o campo some', async () => {
+    const s = server([op()]);
+    renderPage(s.api);
+    await userEvent.click(await screen.findByRole('button', { name: /Ver detalhes/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir' }));
+    let form = screen.getByRole('form', { name: 'Abrir operação' });
+    await userEvent.type(within(form).getByLabelText('Preço de entrada'), '128000');
+    await userEvent.type(within(form).getByLabelText(/Ocorreu em/), '2026-12-15T10:30');
+    await userEvent.click(within(form).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(s.calls.filter((c) => c.method === 'POST')).toHaveLength(1));
+    expect(s.calls.find((c) => c.method === 'POST')!.body).toEqual({
+      entryPrice: '128000',
+      occurredAt: '2026-12-15T10:30:00-03:00',
+    });
+    await screen.findByText(/evento ABERTA registrado/);
+    // sem data: corpo idêntico ao comportamento anterior
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir' }));
+    form = screen.getByRole('form', { name: 'Abrir operação' });
+    await userEvent.type(within(form).getByLabelText('Preço de entrada'), '128001');
+    await userEvent.click(within(form).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(s.calls.filter((c) => c.method === 'POST')).toHaveLength(2));
+    expect(s.calls.filter((c) => c.method === 'POST')[1]!.body).toEqual({ entryPrice: '128001' });
   });
 });
