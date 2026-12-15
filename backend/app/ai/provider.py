@@ -140,6 +140,6 @@ class BaseProvider:
             return result(INVALID)
         verdict = check_explanation(raw.parsed, inp)
         if not verdict.ok:
-            return result(POLICY, warnings=verdict.violations)
+            return result(POLICY, warnings=verdict.violations, rejected=raw.parsed, violation_details=verdict.details)
         self._breaker.record_success()
         return result(OK, explanation=raw.parsed, warnings=verdict.warnings)

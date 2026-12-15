@@ -10,21 +10,25 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    from sqlalchemy.engine import CursorResult
 
 from app.ai import result as aic
 from app.ai.budget import BudgetPolicy, check_budget, worst_case_cost_usd
 from app.ai.pricing import Overrides, estimate_cost_usd, prices_for
 from app.ai.prompt import PROMPT_VERSION
 from app.ai.provider import AnalysisProvider
+from app.ai.redact import redact
 from app.ai.result import AnalysisResult
 from app.ai.schemas import AnalysisInput, DataFacts, MarketFacts, SignalFacts, StateChange
-from app.db.models import AiAnalysis, Signal
+from app.db.models import AiAnalysis, AiRejectedOutput, Signal
 from app.quant import indicators as ind
 from app.quant.regime import classify_regime
 from app.services.runner import Runner
@@ -126,11 +130,13 @@ class AnalysisService:
     def __init__(
         self, runner: Runner, ai: AnalysisProvider, per_minute: int,
         budget: BudgetPolicy | None = None, price_overrides: Overrides | None = None,
+        store_rejected: bool = True, rejected_retention_days: int = 7,
     ) -> None:
         self.runner, self.ai = runner, ai
         self.limiter = SlidingLimiter(per_minute)
         self.budget = budget or BudgetPolicy(total_usd=None)
         self.overrides = price_overrides or {}
+        self.store_rejected, self.retention = store_rejected, timedelta(days=max(1, rejected_retention_days))
         self._reserved = 0.0  # custo pior-caso das chamadas em andamento (evita estourar com pedidos simultâneos)
         self._lock = threading.Lock()
 
@@ -229,8 +235,24 @@ class AnalysisService:
     def _store(self, db: Session, row: Signal, inp: AnalysisInput, digest: str, res: AnalysisResult) -> AiAnalysis:
         a = self._build(row, inp, digest, res)
         db.add(a)
+        db.flush()
+        self.purge_expired(db)
+        if res.rejected is not None and self.store_rejected:  # diagnóstico controlado; nunca vai para a API
+            db.add(AiRejectedOutput(
+                analysis_id=a.id, expires_at=datetime.now(UTC) + self.retention,
+                content_json=redact(res.rejected.model_dump()), violations=redact(res.violation_details),
+            ))
         db.commit()
         return a
+
+    @staticmethod
+    def purge_expired(db: Session) -> int:
+        """Retenção: apaga somente o que já passou de `expires_at` (o trigger recusa o resto)."""
+        res = cast("CursorResult[Any]", db.execute(delete(AiRejectedOutput).where(AiRejectedOutput.expires_at <= func.now())))
+        return int(res.rowcount or 0)
+
+    def rejected_count(self, db: Session) -> int:
+        return int(db.scalar(select(func.count()).select_from(AiRejectedOutput)) or 0)
 
     def totals(self, db: Session) -> dict[str, Any]:
         """Totais do fornecedor ativo + quebra por fornecedor e modelo."""

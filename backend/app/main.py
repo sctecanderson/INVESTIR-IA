@@ -44,7 +44,8 @@ def create_app(
     )
     app.state.runner = runner
     ai = ai_client or make_provider(cfg)
-    app.state.ai = AnalysisService(runner, ai, cfg.ai_max_per_minute, budget_for(cfg), price_overrides(cfg))
+    app.state.ai = AnalysisService(runner, ai, cfg.ai_max_per_minute, budget_for(cfg), price_overrides(cfg),
+                                 cfg.ai_store_rejected, cfg.ai_rejected_retention_days)
     app.state.hub = Hub()
     app.include_router(router)
     return app

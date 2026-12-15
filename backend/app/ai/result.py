@@ -55,3 +55,6 @@ class AnalysisResult:
     warnings: list[str] = field(default_factory=list)
     provider: str = "anthropic"
     usage_raw: dict[str, Any] = field(default_factory=dict)  # uso exatamente como a API devolveu
+    # Só diagnóstico: resposta barrada pela política. NUNCA é exibida; o serviço a guarda com prazo de retenção.
+    rejected: SignalExplanation | None = None
+    violation_details: list[dict[str, str]] = field(default_factory=list)

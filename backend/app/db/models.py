@@ -177,3 +177,20 @@ class AiAnalysis(Base):
     price_out_per_mtok: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), nullable=True)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AiRejectedOutput(Base):
+    """Resposta da IA barrada pela política, guardada SÓ para diagnóstico e por prazo limitado.
+
+    Nunca é exposta pela API. O trigger proíbe UPDATE e só permite DELETE depois de `expires_at`
+    (retenção). `ai_analyses` continua estritamente append-only.
+    """
+
+    __tablename__ = "ai_rejected_outputs"
+    __table_args__ = (Index("ix_ai_rejected_expires", "expires_at"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("ai_analyses.id"), unique=True)
+    stored_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    content_json: Mapped[dict[str, Any]] = mapped_column(JSONB)  # explicação rejeitada, já saneada
+    violations: Mapped[list[Any]] = mapped_column(JSONB)  # regra + trecho que disparou

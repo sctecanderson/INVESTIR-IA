@@ -245,4 +245,6 @@ class AiStatus(Camel):
     daily_budget_usd: float | None
     spent_today_usd: float
     price_configured: bool
+    rejected_stored: int  # só a contagem: o conteúdo rejeitado nunca é exposto pela API
+    rejected_retention_days: int
     by_model: list[AiModelUsage]

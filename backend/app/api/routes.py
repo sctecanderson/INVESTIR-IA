@@ -190,7 +190,8 @@ def ai_status(db: Session = Depends(get_db), ai: AnalysisService = Depends(get_a
         analyses=t["analyses"], cost_usd=t["cost_usd"], input_tokens=t["input_tokens"],
         output_tokens=t["output_tokens"], budget_usd=ai.budget.total_usd, remaining_usd=t["remaining_usd"],
         daily_budget_usd=ai.budget.daily_usd, spent_today_usd=t["spent_today_usd"],
-        price_configured=ai.prices() is not None,
+        price_configured=ai.prices() is not None, rejected_stored=ai.rejected_count(db),
+        rejected_retention_days=ai.retention.days,
         by_model=[s.AiModelUsage(**{k: v for k, v in r.items()}) for r in t["by_model"]],
     )
 

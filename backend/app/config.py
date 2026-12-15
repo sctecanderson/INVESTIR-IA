@@ -57,6 +57,9 @@ class Settings:
     openai_budget_usd: float | None = 3.50
     anthropic_budget_usd: float | None = None
     ai_daily_budget_usd: float | None = None
+    # diagnóstico de respostas rejeitadas pela política (nunca exposto pela API; purga automática)
+    ai_store_rejected: bool = True
+    ai_rejected_retention_days: int = 7
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -89,4 +92,6 @@ class Settings:
             openai_budget_usd=float(os.environ.get("OPENAI_BUDGET_USD", "3.50")),
             anthropic_budget_usd=_opt_float("ANTHROPIC_BUDGET_USD"),
             ai_daily_budget_usd=_opt_float("AI_DAILY_BUDGET_USD"),
+            ai_store_rejected=_bool("AI_STORE_REJECTED", True),
+            ai_rejected_retention_days=int(os.environ.get("AI_REJECTED_RETENTION_DAYS", "7")),
         )

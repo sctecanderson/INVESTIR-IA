@@ -92,3 +92,21 @@ app/services/ai_factory.py    escolhe o provedor por AI_PROVIDER (fora de app.ai
 ### Primeira chamada real (gpt-6-luna)
 Ver o relatório da etapa: pipeline completo funcionou (Responses API, tokens, custo, auditoria, orçamento); a resposta foi
 barrada pela política (`REJEITADA_POLITICA`) e o motivo está em investigação.
+
+## Barreira de política refinada e diagnóstico de rejeições (7.2)
+- **Negação legítima passa**: "não existe garantia de lucro", "o score não é probabilidade de lucro", "não é recomendação de compra".
+  A negação precisa estar na mesma oração, até 6 palavras antes do trecho, sem intensificador positivo no meio
+  ("não é improvável uma **alta** chance…" continua barrado) e sem nova afirmação logo depois. Oração nova (vírgula, "mas", "e", "ou")
+  zera o escopo: "não há risco de perda **e** o lucro é garantido" é rejeitado.
+- **Sempre rejeitados**: promessa/garantia de lucro, probabilidade ou % de chance/acerto, "dinheiro fácil", "impossível perder",
+  ordens e recomendações imperativas ("compre agora", "você deve vender", "recomendo comprar", "é hora de entrar").
+- Números fora da entrada continuam sinalizados (`NUMERO_FORA_DOS_DADOS`).
+- Cada violação registra a regra e o trecho exato que a disparou (diagnóstico).
+
+### Respostas rejeitadas (migração 0004, `ai_rejected_outputs`)
+- Guardadas **separadas** de `ai_analyses` (que segue 100% append-only), só quando a política barra a resposta.
+- Conteúdo **saneado** (padrões de chave/token/Bearer/JWT viram `[REDIGIDO]`; texto e nº de itens limitados).
+- **Sem acesso pela API**: nenhuma rota devolve o conteúdo; `/ai/status` mostra só a contagem. A leitura é operacional,
+  direto no banco (`python -m scripts.ai_rejected list|show <id>|purge`); conceda SELECT apenas ao papel de operação.
+- **Retenção**: `AI_REJECTED_RETENTION_DAYS` (padrão 7). Trigger no banco: UPDATE proibido; DELETE só após `expires_at`.
+  A purga roda a cada nova análise e pelo script. `AI_STORE_REJECTED=false` desliga o armazenamento.
