@@ -49,8 +49,8 @@ violada, circuito aberto (3 falhas seguidas ⇒ pausa 60 s) → status próprio,
 ## Custos estimados (por análise: ~2,2 mil tokens de entrada + ~2,5 mil de saída, incluindo raciocínio)
 | Modelo | US$/MTok (ent./saída) | por análise | 100 análises |
 |---|---|---|---|
-| `claude-opus-5-5` (padrão) | 4 / 20 | ≈ US$ 0,059 | ≈ US$ 5,9 |
-| `claude-sonnet-5-5` | 2 / 10 | ≈ US$ 0,029 | ≈ US$ 2,9 |
+| `claude-opus-5-5` (análises complexas) | 4 / 20 | ≈ US$ 0,059 | ≈ US$ 5,9 |
+| `claude-sonnet-5-5` (padrão) | 2 / 10 | ≈ US$ 0,029 | ≈ US$ 2,9 |
 | `claude-haiku-5-5` | 0,10 / 0,50 | ≈ US$ 0,0015 | ≈ US$ 0,15 |
 O cache elimina repetição; o custo real fica em `GET /ai/status` e em cada linha de `ai_analyses`. Estimativa, não faturamento.
 
